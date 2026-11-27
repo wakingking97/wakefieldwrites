@@ -1,6 +1,7 @@
 import Link from "next/link";
 import BookCover from "@/components/BookCover";
 import SubscribeBlock from "@/components/SubscribeBlock";
+import SaleHeroLine from "@/components/sale/SaleHeroLine";
 import {
   EDITOR_ATTRIBUTION,
   EDITOR_QUOTE,
@@ -71,6 +72,7 @@ export default async function Home() {
               Read the Writing &rarr;
             </Link>
           </div>
+          <SaleHeroLine />
         </div>
 
         <Link href="/book" className="block transition-opacity hover:opacity-90">

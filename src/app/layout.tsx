@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Analytics } from "@vercel/analytics/next";
 import ChatbotMount from "@/features/chatbot/ChatbotMount";
+import SaleBanner from "@/components/sale/SaleBanner";
 import "./globals.css";
 import { pageMetadata, SITE_URL } from "@/lib/metadata";
 import type { Metadata } from "next";
@@ -74,6 +75,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </nav>
           </div>
         </header>
+        <SaleBanner />
 
         <main className="flex-1">{children}</main>
 

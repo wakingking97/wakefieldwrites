@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:orders": "node --test scripts/test-orders.mjs"
+    "test:orders": "node --test scripts/test-orders.mjs",
+    "test:sale": "node --test scripts/test-sale.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",

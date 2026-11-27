@@ -558,6 +558,17 @@ Kyler noticed drafts read as third person ("Kyler Wakefield's essay…"). Cause:
 ## 5ak. Admin success/failure banners — BUILT, committed locally — 2026-11-08
 
 Kyler asked for a pop-up confirming whether admin buttons worked. Every admin action now sets a one-shot cookie via `setAdminFlash()` (`src/lib/adminFlash.ts`); the admin layout reads it and `<AdminFlashBanner>` (`src/components/admin/`) shows a banner at the top — gold ✓ for success (5 s), red ✕ with the reason for failure (15 s), closable, then clears the cookie. Covered: News create/save/publish/delete and "Check Substack now"; Reviews approve/reject; Orders inventory count and set-format; Chats delete. Behaviour changes: News failures now show in the banner instead of a `?error=` URL param; Orders validation/DB failures show a banner instead of throwing; Reviews and Chats now check DB errors (they were silently ignored before). Added `admin/(dashboard)/error.tsx` so any uncaught action error (e.g. expired sign-in) shows a message and "Try again" instead of a broken page. tsc + eslint clean; not yet tested on the live admin.
+## 5al. Holiday Thread Sale (date-gated display) — BUILT, committed locally — 2026-11-26
+
+20% off signed copies, **Nov 27 00:00 – Dec 31 23:59:59 America/Denver**, turns on and off by itself. Kindle free days line **Nov 27–28** (same Denver times). Display only: PayPal button, webhook, `parseFormat()`, inventory and orders untouched.
+- **Copy and dates:** all in `src/lib/sale.ts` (banner, Kindle line, hero line, /book heading, chat lines, `CHRISTMAS_SHIPPING_NOTE` — empty by default; when filled it shows under the sale prices on /book). Sale prices are `salePrice` on `SIGNED_COPY_OPTIONS` in `src/lib/book.ts` ($20 / $28 / $32).
+- **Gating:** decided in the browser after hydration (`src/components/sale/useClientNow.ts`, `useSyncExternalStore`, server snapshot = null). Static HTML never contains sale UI, so a stale build can't show or hide it wrongly; open tabs re-check every 30 s. Trade-off: the banner appears a moment after page load.
+- **Where:** slim dismissible banner under the nav (`SaleBanner.tsx`, localStorage key `wakefieldwrites:sale-banner:2026-holiday`, try/catch, hidden on /admin/*), price list with strike-through in the /book signed-copy card (`SignedCopySalePrices.tsx`), one line under the homepage hero buttons (`SaleHeroLine.tsx`). Banner is in normal flow (not fixed), so it can't cover anything.
+- **Chat:** the "Buying the book" section adds the sale-price line (and the Kindle-free line on Nov 27–28) from a server-side time check. New optional `knowledgeCacheKey` on the chatbot config rebuilds the cached pack the moment either window opens or closes (normally cached 10 min).
+- **Verified:** tsc, lint, build clean. `npm run test:sale` 13/13 (mocked dates incl. every boundary + UTC offset); `test:orders` still 14/14. Playwright screenshots at 1280/390 with mocked clock (Kindle days, mid-sale, after): banner/hero/prices on and off correctly, no overlap with hero buttons / PayPal / chat bubble, nothing sale-related on /admin, dismissal persists, blocked storage doesn't break.
+- **Seen during testing:** the live PayPal hosted button **already shows "$25.00 → $20.00, 20% discount"** on 2026-11-26, a day before the sale. That's set in PayPal, not by the site. Kyler: confirm it ends Dec 31 (or remove it Jan 1) and that the hardcover options get the discount too.
+- **Kindle timing:** KDP free days run midnight **Pacific**, i.e. 01:00 Denver. The site line uses Denver times as requested, so it shows ~1 hour before Amazon's free price starts on Nov 27 and drops ~1 hour before it ends on Nov 28.
+
 ## 6. Open items / needs from Kyler
 
 - [x] ~~Real book description/back-cover copy~~ — using manuscript's own "About This Book" text, confirmed
@@ -600,6 +611,7 @@ Kyler asked for a pop-up confirming whether admin buttons worked. Every admin ac
 
 - [ ] **NEW 2026-10-26 — Chat fixes (5ae):** Kyler to push, then on the live site ask "Tell me about the book and its author" (about 80 words or fewer, labeled links), "What do you think of Kyler?" (no addiction detail unprompted) and a political question (declined, no leading space).
 - [ ] **NEW 2026-10-26 — Site chat (5ad):** Kyler to create a separate Anthropic workspace with a spend limit and add `ANTHROPIC_API_KEY_CHAT` and `CHAT_IP_SALT` to Vercel (Production, Sensitive), push, then try the four starter questions plus "How much is shipping?" live and check `/admin/chats`.
+- [ ] **NEW 2026-11-26 — Holiday sale (5al):** push before Nov 27. Check the PayPal discount ends Dec 31 / remove it Jan 1. Fill in `CHRISTMAS_SHIPPING_NOTE` in `src/lib/sale.ts` when the cutoff date is known.
 
 ## 7. How to pick this back up
 

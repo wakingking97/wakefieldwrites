@@ -19,6 +19,7 @@ import {
   SIGNED_COPY_SHIPPING_NOTE,
 } from "@/lib/book";
 import { getHspArticles } from "@/lib/hspFeed";
+import { kindleFreeKnowledgeLine, saleKnowledgeLines, saleStateKey } from "@/lib/sale";
 import { CATEGORY_LABELS, displayDate, getPublishedInsights } from "@/lib/insights";
 import { SITE_URL } from "@/lib/metadata";
 import { OTHER_PROJECTS } from "@/lib/otherProjects";
@@ -90,6 +91,9 @@ async function buildKnowledge(): Promise<string> {
         "",
         "Signed copies, bought directly from Kyler on /book (personally signed, shipped directly from the author, paid through PayPal):",
         ...SIGNED_COPY_OPTIONS.map((o) => `- ${o.name}: ${o.price}`),
+        // Date-gated, checked at request time on the server (src/lib/sale.ts).
+        ...saleKnowledgeLines(new Date(), SIGNED_COPY_OPTIONS),
+        ...[kindleFreeKnowledgeLine(new Date())].filter((l) => l !== null),
         "",
         `Shipping for signed copies: the prices listed above already include shipping (${SIGNED_COPY_SHIPPING_NOTE}). For other shipping questions (where it ships, how long it takes), the answer is not known here: offer ${CONTACT_EMAIL}.`,
       ].join("\n"),
@@ -241,4 +245,6 @@ export const chatbotConfig: ChatbotConfig = {
     /^https:\/\/wakefieldwrites(-[a-z0-9-]+)?\.vercel\.app$/,
   ],
   buildKnowledge,
+  // Rebuild the cached pack the moment the sale or Kindle free days start/end.
+  knowledgeCacheKey: () => saleStateKey(),
 };

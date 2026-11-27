@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import BookCover from "@/components/BookCover";
 import PayPalButton from "@/components/PayPalButton";
+import SignedCopySalePrices from "@/components/sale/SignedCopySalePrices";
 import {
   BOOK_PAGES,
   KINDLE_PRICE,
@@ -133,6 +134,7 @@ export default function BookPage() {
             <p className="mt-3 text-sm font-medium text-accent">
               {SIGNED_COPY_SHIPPING_NOTE}
             </p>
+            <SignedCopySalePrices />
             <div className="mt-4">
               <PayPalButton />
             </div>

@@ -85,4 +85,8 @@ export type ChatbotConfig = {
   // Server-only: returns the knowledge pack as plain text. Must be
   // deterministic for unchanged content so prompt caching keeps hitting.
   buildKnowledge: () => Promise<string>;
+  // Optional: when this value changes (e.g. a date-gated sale starts or
+  // ends) the cached pack is rebuilt right away instead of waiting for
+  // knowledgeTtlMs.
+  knowledgeCacheKey?: () => string;
 };

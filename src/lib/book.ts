@@ -21,12 +21,13 @@ export const BARNES_NOBLE_URL =
 export const PUBLISHED_DATE = "June 4, 2026";
 
 // Signed copies sold direct through the PayPal widget on /book. The listed
-// prices already include shipping (Kyler, 2026-11-01).
+// prices already include shipping (Kyler, 2026-11-01). salePrice is shown
+// only during the holiday sale (dates and copy in src/lib/sale.ts).
 export const SIGNED_COPY_SHIPPING_NOTE = "Prices include shipping.";
 export const SIGNED_COPY_OPTIONS = [
-  { name: "Paperback", price: "$25" },
-  { name: "Hardcover Case Laminate", price: "$35" },
-  { name: "Hardcover w/Paper Sleeve", price: "$40" },
+  { name: "Paperback", price: "$25", salePrice: "$20" },
+  { name: "Hardcover Case Laminate", price: "$35", salePrice: "$28" },
+  { name: "Hardcover w/Paper Sleeve", price: "$40", salePrice: "$32" },
 ];
 
 // Plain-text copy of the /book description, for the site chat assistant's
