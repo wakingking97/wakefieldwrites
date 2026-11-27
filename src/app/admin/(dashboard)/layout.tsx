@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase-server";
 import { signOut } from "./actions";
 import AdminFlashBanner from "@/components/admin/AdminFlashBanner";
 import { ADMIN_FLASH_COOKIE, parseAdminFlash } from "@/lib/adminFlashShared";
+import { SETTINGS_NAV_LABEL } from "@/lib/seasonalCopy";
 
 const ADMIN_NAV = [
   { href: "/admin", label: "Dashboard" },
@@ -13,6 +14,7 @@ const ADMIN_NAV = [
   { href: "/admin/orders", label: "Orders" },
   { href: "/admin/chats", label: "Chats" },
   { href: "/admin/analytics", label: "Analytics" },
+  { href: "/admin/settings", label: SETTINGS_NAV_LABEL },
 ];
 
 export default async function AdminDashboardLayout({

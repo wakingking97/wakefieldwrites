@@ -567,7 +567,36 @@ Kyler asked for a pop-up confirming whether admin buttons worked. Every admin ac
 - **Chat:** the "Buying the book" section adds the sale-price line (and the Kindle-free line on Nov 27–28) from a server-side time check. New optional `knowledgeCacheKey` on the chatbot config rebuilds the cached pack the moment either window opens or closes (normally cached 10 min).
 - **Verified:** tsc, lint, build clean. `npm run test:sale` 13/13 (mocked dates incl. every boundary + UTC offset); `test:orders` still 14/14. Playwright screenshots at 1280/390 with mocked clock (Kindle days, mid-sale, after): banner/hero/prices on and off correctly, no overlap with hero buttons / PayPal / chat bubble, nothing sale-related on /admin, dismissal persists, blocked storage doesn't break.
 - **Seen during testing:** the live PayPal hosted button **already shows "$25.00 → $20.00, 20% discount"** on 2026-11-26, a day before the sale. That's set in PayPal, not by the site. Kyler: confirm it ends Dec 31 (or remove it Jan 1) and that the hardcover options get the discount too.
-- **Kindle timing:** KDP free days run midnight **Pacific**, i.e. 01:00 Denver. The site line uses Denver times as requested, so it shows ~1 hour before Amazon's free price starts on Nov 27 and drops ~1 hour before it ends on Nov 28.
+- **Kindle timing:** ~~Denver times~~ — changed to **Pacific** in 5am (KDP runs free days on Pacific time). The banner's Kindle line and the chat line follow the same constants.
+
+## 5am. Seasonal themes + Kindle free badge + admin Site settings — BUILT, committed locally — 2026-11-26
+
+Decoration/display only. PayPal button, webhook, `parseFormat()`, inventory, orders, and the 5al sale banner + /book sale prices untouched.
+
+**Kindle free badge (homepage hero):** still pill above the 3D book ("Free on Kindle" / "Nov 27–28"), links to Amazon in a new tab. Outside the animated element, absolutely positioned (desktop: just above the image; mobile: straddling the image's top edge, ~28 px clear of the hero sale line). While it shows, the hero button reads "Read it on Kindle — Free" (both labels share one grid cell, so the button width never changes). Visible only when **inside KDP free days AND the admin switch is on**: `isKindleBadgeVisible()` in `src/lib/sale.ts`. `KINDLE_FREE_START/END` there are now **Pacific** (`2026-11-27T00:00:00-08:00` → `2026-11-28T23:59:59-08:00`); the 5al banner Kindle line and chat line use the same constants, so they moved to Pacific too.
+
+**Seasonal theme system (`src/components/seasonal/`):** one active theme at a time, chosen in admin. Slots: `headerOrnaments` (hang from the bottom edge of the header/banner block into the page's top padding, plus a faint string of lights on that edge), `headerCenterPiece` (between the name and Home; a flex item that only takes free space, hidden under 768 px and whenever the gap is under 64 px, via a container query), `heroBackground` (CSS-only falling layer behind the hero text, 30 pieces desktop / 14 mobile, 18–32 s per fall), `dividerVariants` (CSS overlay on the divider line, rotated by page order), `footerLine`. Everything is aria-hidden, pointer-events none and absolutely positioned (no layout shift). Under prefers-reduced-motion nothing animates (verified: 0 running animations).
+- **winter_holidays** ("Winter holidays"): gold/deep-red/pine ornaments and bells, line-style tree, faint snow, dividers tinsel → candy cane → bells → pine garland → gold lights, footer "Happy holidays."
+- **new_year** ("New Year"): hanging gold/silver stars and streamers, champagne flutes (no year on it), gold/silver/navy confetti, dividers streamer → stars → sparkle → confetti dash → poppers, footer "Happy New Year."
+- **none** ("Off"): renders nothing. Verified pixel-identical to the pre-change site (home, /projects, /reviews, /book at 1280/768/390).
+- **Dividers:** every `thread-rule` (home ×3, footer, /projects ×2, /reviews, /sample, /writing) and the border-t break on /insights/[slug] now use `<SeasonalDivider>` (`line="plain"` for the grey one). /book and the /insights list have no section dividers, so nothing to decorate there. The Writing archive's per-row separators were left alone.
+- **Copy:** every new string is in `src/lib/seasonalCopy.ts`.
+
+**How to add a theme (e.g. Valentine's):**
+1. New folder `src/components/seasonal/valentines/` with "use client" slot components (any of: header ornaments, center piece, hero background — `FallingLayer` can be reused), a CSS module for its divider variants, and an `index.ts` exporting a `SeasonalTheme` (`id` like `"valentines"`, `adminLabel`, `slots`). Copy `winter-holidays/` as the template.
+2. Put its admin label and footer line in `src/lib/seasonalCopy.ts`.
+3. Add it to `THEMES` in `src/components/seasonal/registry.ts`.
+That's all: the admin selector and the layout pick it up. Never rename an id once it's been saved in admin (an unknown id renders as Off).
+
+**Admin `/admin/settings` ("Settings" in the admin nav, plus a dashboard card):** "Site theme" radio list built from the registry + Off ("Theme updated." banner), and "Kindle free badge" on/off ("Kindle free badge turned on/off."). Server Actions re-check the admin session and upsert as the authenticated user.
+
+**DB:** `supabase/migrations/20261126000000_site_settings.sql`, applied via `supabase db query --linked`. `site_settings (key text pk, value jsonb, updated_at)`, seeded `site_theme = "winter_holidays"`, `kindle_badge = true`. No `holiday_theme` key was ever created. RLS: anon + authenticated SELECT; authenticated INSERT/UPDATE (the accounts build should switch these to `is_admin()`); no DELETE for anyone; anon's default grants revoked to SELECT. Verified over REST with the anon key: read works, insert/update/delete → 42501.
+
+**How settings reach the live site (no deploy):** pages stay static; the browser fetches `/api/site-settings` after hydration (route reads with the anon key; `Cache-Control: s-maxage=30, stale-while-revalidate=30`), so an admin change reaches visitors within about a minute. Nothing seasonal is in the static HTML. Failsafe: read error, missing row or unknown theme → theme Off, badge On (date gate still applies), and the page renders normally (tested bogus id, HTTP 500, network failure).
+
+**Verified:** tsc, eslint, build clean. `npm run test:sale` 22/22 (Kindle PST boundaries Nov 26 23:59 / Nov 27 00:00 / Nov 28 23:59:59 / Nov 29 00:00, switch off inside the window, settings fallbacks). Screenshots for winter_holidays / new_year / none at 1280 and 390 (home, /projects, /book) and 768 (header): no decoration overlaps links, text, buttons, PayPal or the chat bubble (snow/confetti sits behind hero text by design). Nothing on /admin/*. No new layout shift (CLS identical with theme on and off; the remaining shift comes from the 5al sale banner appearing after load). DB → API round trip checked locally.
+**Not verified:** saving through the admin form as Kyler (no admin login here; the DB/API path was tested via the CLI), and the ~1-minute edge-cache timing on Vercel itself (needs the push).
+**"christmas" grep:** only `CHRISTMAS_SHIPPING_NOTE` (constant name, never shown) and an example in a comment in `src/lib/sale.ts` (from 5al, left untouched by instruction). If Kyler fills in the note, the visible text is his choice.
 
 ## 6. Open items / needs from Kyler
 
@@ -612,6 +641,7 @@ Kyler asked for a pop-up confirming whether admin buttons worked. Every admin ac
 - [ ] **NEW 2026-10-26 — Chat fixes (5ae):** Kyler to push, then on the live site ask "Tell me about the book and its author" (about 80 words or fewer, labeled links), "What do you think of Kyler?" (no addiction detail unprompted) and a political question (declined, no leading space).
 - [ ] **NEW 2026-10-26 — Site chat (5ad):** Kyler to create a separate Anthropic workspace with a spend limit and add `ANTHROPIC_API_KEY_CHAT` and `CHAT_IP_SALT` to Vercel (Production, Sensitive), push, then try the four starter questions plus "How much is shipping?" live and check `/admin/chats`.
 - [ ] **NEW 2026-11-26 — Holiday sale (5al):** push before Nov 27. Check the PayPal discount ends Dec 31 / remove it Jan 1. Fill in `CHRISTMAS_SHIPPING_NOTE` in `src/lib/sale.ts` when the cutoff date is known.
+- [ ] **NEW 2026-11-26 — Seasonal theme (5am):** push. Theme is live as "Winter holidays" the moment the deploy lands. Switch to **"New Year"** in /admin/settings on Dec 31 or Jan 1, then to **"Off"** when done. Kindle badge switch is On; it only shows Nov 27–28 (Pacific).
 
 ## 7. How to pick this back up
 

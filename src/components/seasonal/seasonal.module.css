@@ -1,0 +1,134 @@
+/* Shared seasonal layout. Every piece is decoration: absolutely
+   positioned (no layout shift), pointer-events none, under reduced
+   motion nothing animates. */
+
+.headerHang {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+/* Flex item between the name and the nav: basis 0 so it only takes free
+   space, and -0.5rem margins cancel the extra flex gap it adds. */
+.headerCenter {
+  display: none;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0 -0.5rem;
+  justify-content: center;
+  align-items: center;
+  container-type: inline-size;
+  pointer-events: none;
+}
+@media (min-width: 768px) {
+  .headerCenter {
+    display: flex;
+  }
+}
+.headerCenterInner {
+  display: none;
+  line-height: 0;
+}
+@container (min-width: 64px) {
+  .headerCenterInner {
+    display: block;
+  }
+}
+
+.heroBackground {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.footerLine {
+  position: absolute;
+  left: 1.5rem;
+  bottom: 0.9rem;
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--muted);
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.dividerOverlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: var(--h, 6px);
+  transform: translateY(calc(-50% + var(--dy, 0px)));
+  pointer-events: none;
+  background-repeat: repeat-x;
+  background-position: center;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+}
+
+.fallLayer {
+  position: absolute;
+  inset: 0;
+}
+.fallPiece {
+  position: absolute;
+  top: -12px;
+  opacity: 0.35;
+  transform: translate(0, var(--y)) scale(var(--s));
+  animation-name: seasonal-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes seasonal-fall {
+  from {
+    transform: translate(0, -20px) scale(var(--s));
+  }
+  to {
+    transform: translate(var(--drift), 760px) scale(var(--s));
+  }
+}
+@media (max-width: 639px) {
+  .fallPiece:nth-child(n + 15) {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fallPiece {
+    animation: none;
+  }
+}
+
+/* Hanging pieces (ornaments, stars) share this. */
+.hangRow {
+  position: relative;
+  width: 100%;
+  height: 0;
+}
+.hangItem {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  line-height: 0;
+}
+@media (max-width: 639px) {
+  .hangDesktopOnly {
+    display: none;
+  }
+}
+.edgeLights {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -3px;
+  height: 6px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}

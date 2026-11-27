@@ -2,6 +2,7 @@ import Link from "next/link";
 import OtherProjectCard from "@/components/OtherProjectCard";
 import { OTHER_PROJECTS } from "@/lib/otherProjects";
 import { pageMetadata } from "@/lib/metadata";
+import SeasonalDivider from "@/components/seasonal/SeasonalDivider";
 
 export const metadata = pageMetadata({
   title: "Projects | Kyler Wakefield",
@@ -28,7 +29,7 @@ export default function ProjectsPage() {
         perception, and how to see it clearly.
       </p>
 
-      <div className="thread-rule my-16" />
+      <SeasonalDivider className="my-16" />
 
       <h2 className="font-serif text-2xl">Projects</h2>
       <div className="mt-8 grid gap-8 sm:grid-cols-2">
@@ -61,7 +62,7 @@ export default function ProjectsPage() {
         </Link>
       </div>
 
-      <div className="thread-rule my-16" />
+      <SeasonalDivider className="my-16" />
 
       <h2 className="font-serif text-2xl">Other Projects</h2>
       <p className="mt-3 max-w-2xl text-sm leading-7 text-muted">

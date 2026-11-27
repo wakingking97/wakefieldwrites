@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase-server";
 import { FORMATS, FORMAT_LABELS } from "@/lib/orders";
+import { SETTINGS_CARD_DESCRIPTION, SETTINGS_HEADING } from "@/lib/seasonalCopy";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -20,6 +21,11 @@ const CARDS = [
     href: "/admin/analytics",
     label: "Analytics",
     description: "Site traffic, via Vercel Analytics.",
+  },
+  {
+    href: "/admin/settings",
+    label: SETTINGS_HEADING,
+    description: SETTINGS_CARD_DESCRIPTION,
   },
 ];
 

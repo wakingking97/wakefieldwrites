@@ -1,6 +1,7 @@
 import Link from "next/link";
 import FlipbookViewer from "@/components/FlipbookViewer";
 import { pageMetadata } from "@/lib/metadata";
+import SeasonalDivider from "@/components/seasonal/SeasonalDivider";
 
 export const metadata = pageMetadata({
   title: "Read a Sample — Pulling the Thread | Kyler Wakefield",
@@ -29,7 +30,7 @@ export default function SamplePage() {
         <FlipbookViewer />
       </div>
 
-      <div className="thread-rule mx-auto mt-16 max-w-3xl" />
+      <SeasonalDivider className="mx-auto mt-16 max-w-3xl" />
 
       <div className="mx-auto mt-16 max-w-2xl rounded-lg border border-line bg-surface p-10 text-center">
         <p className="text-sm uppercase tracking-[0.2em] text-accent">

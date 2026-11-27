@@ -1,0 +1,37 @@
+// Every visible string for the seasonal themes, the Kindle free badge and
+// the admin "Site settings" page. Kyler edits copy here.
+// (Kindle free-day dates live in src/lib/sale.ts.)
+
+// Homepage Kindle badge + hero button
+export const KINDLE_BADGE_TITLE = "Free on Kindle";
+export const KINDLE_BADGE_DATES = "Nov 27–28";
+export const KINDLE_BADGE_ARIA = "Free on Kindle, Nov 27–28. Opens Amazon in a new tab.";
+export const KINDLE_BUTTON_FREE = "Free"; // replaces the price on "Read it on Kindle — $2.99"
+
+// Theme names shown in admin, and each theme's footer line
+export const THEME_OFF_LABEL = "Off";
+export const WINTER_HOLIDAYS_LABEL = "Winter holidays";
+export const WINTER_HOLIDAYS_FOOTER = "Happy holidays.";
+export const NEW_YEAR_LABEL = "New Year";
+export const NEW_YEAR_FOOTER = "Happy New Year.";
+
+// Admin: /admin/settings
+export const SETTINGS_NAV_LABEL = "Settings";
+export const SETTINGS_HEADING = "Site settings";
+export const SETTINGS_CARD_DESCRIPTION = "Seasonal theme and the Kindle free badge.";
+export const SETTINGS_THEME_HEADING = "Site theme";
+export const SETTINGS_THEME_HELP =
+  "Decoration across the public site. Changes show on the live site within about a minute.";
+export const SETTINGS_THEME_SAVE = "Save theme";
+export const SETTINGS_THEME_SAVED = "Theme updated.";
+export const SETTINGS_BADGE_HEADING = "Kindle free badge";
+export const SETTINGS_BADGE_HELP =
+  "The \"Free on Kindle\" badge above the book on the homepage. It only shows during the KDP free days (Nov 27–28, Pacific time), even when on.";
+export const SETTINGS_BADGE_ON = "On";
+export const SETTINGS_BADGE_OFF = "Off";
+export const SETTINGS_BADGE_TURN_ON = "Turn on";
+export const SETTINGS_BADGE_TURN_OFF = "Turn off";
+export const SETTINGS_BADGE_SAVED_ON = "Kindle free badge turned on.";
+export const SETTINGS_BADGE_SAVED_OFF = "Kindle free badge turned off.";
+export const SETTINGS_READ_ERROR =
+  "Couldn't read the saved settings, so the site is using its fallbacks (theme off, badge on).";

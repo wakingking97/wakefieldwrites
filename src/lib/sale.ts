@@ -8,13 +8,14 @@
 //
 // No imports, so scripts/test-sale.mjs can load this file directly.
 //
-// All times are America/Denver. Nov–Dec is MST (UTC-7).
+// Sale times are America/Denver (Nov–Dec is MST, UTC-7). Kindle free days
+// are Pacific (PST, UTC-8), because KDP runs them on Pacific time.
 
 export const SALE_START = new Date("2026-11-27T00:00:00-07:00");
 export const SALE_END = new Date("2026-12-31T23:59:59-07:00"); // last second of the sale
 
-export const KINDLE_FREE_START = new Date("2026-11-27T00:00:00-07:00");
-export const KINDLE_FREE_END = new Date("2026-11-28T23:59:59-07:00");
+export const KINDLE_FREE_START = new Date("2026-11-27T00:00:00-08:00");
+export const KINDLE_FREE_END = new Date("2026-11-28T23:59:59-08:00");
 
 export const SALE_BANNER_TEXT =
   "Holiday Thread Sale: 20% off signed copies through Dec 31. Prices include shipping.";
@@ -51,6 +52,12 @@ export function isSaleActive(now: Date = new Date()): boolean {
 
 export function isKindleFreeActive(now: Date = new Date()): boolean {
   return within(now, KINDLE_FREE_START, KINDLE_FREE_END);
+}
+
+// Homepage "Free on Kindle" badge (and the hero button's "Free" label):
+// inside the KDP free days AND the admin "Kindle free badge" switch is on.
+export function isKindleBadgeVisible(now: Date, switchOn: boolean): boolean {
+  return switchOn && isKindleFreeActive(now);
 }
 
 // Chat knowledge pack lines for the signed-copy section. Empty outside the

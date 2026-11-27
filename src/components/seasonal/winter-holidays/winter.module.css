@@ -1,0 +1,48 @@
+/* Winter holidays: gold first, small touches of deep red and pine green. */
+
+.lights {
+  background: radial-gradient(circle, rgba(232, 196, 120, 0.7) 1.3px, transparent 2.2px) center / 26px 6px repeat-x;
+  opacity: 0.7;
+}
+
+.snow {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 4px currentColor;
+}
+
+/* Divider variants, rotated in this order. */
+.tinsel {
+  --h: 5px;
+  background-image: repeating-linear-gradient(
+    115deg,
+    rgba(201, 161, 90, 0.9) 0 2px,
+    transparent 2px 5px,
+    rgba(200, 204, 212, 0.65) 5px 7px,
+    transparent 7px 10px
+  );
+}
+.candyCane {
+  --h: 4px;
+  border-radius: 2px;
+  opacity: 0.75;
+  background-image: repeating-linear-gradient(135deg, #8b2a2f 0 6px, #e9e4da 6px 12px);
+}
+.bells {
+  --h: 12px;
+  --dy: 4px;
+  background-size: 44px 12px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='12' viewBox='0 0 44 12'%3E%3Cpath d='M22 0v2.5' stroke='%23c9a15a' stroke-width='.8'/%3E%3Cpath d='M18.6 9.5c0-1 .9-1.2.9-3.3a2.5 2.5 0 0 1 5 0c0 2.1.9 2.3.9 3.3z' fill='%23c9a15a'/%3E%3Ccircle cx='22' cy='10.6' r='1' fill='%23c9a15a'/%3E%3C/svg%3E");
+}
+.garland {
+  --h: 10px;
+  background-size: 48px 10px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='10' viewBox='0 0 48 10'%3E%3Cpath d='M0 3q12 7 24 0t24 0' fill='none' stroke='%232f5d45' stroke-width='2.2'/%3E%3Cpath d='M0 3q12 7 24 0t24 0' fill='none' stroke='%23477a5c' stroke-width='.8' stroke-dasharray='1.5 2.5'/%3E%3Ccircle cx='12' cy='6.6' r='1.4' fill='%238b2a2f'/%3E%3Ccircle cx='14.6' cy='6.2' r='1.1' fill='%238b2a2f'/%3E%3C/svg%3E");
+}
+.goldLights {
+  --h: 8px;
+  background-size: 22px 8px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='8' viewBox='0 0 22 8'%3E%3Cpath d='M0 2q5.5 2 11 0t11 0' fill='none' stroke='%236b5a3a' stroke-width='.6'/%3E%3Cellipse cx='11' cy='4.6' rx='1.5' ry='2.2' fill='%23e3bf73' fill-opacity='.85'/%3E%3C/svg%3E");
+}

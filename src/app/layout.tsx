@@ -3,6 +3,12 @@ import Link from "next/link";
 import { Analytics } from "@vercel/analytics/next";
 import ChatbotMount from "@/features/chatbot/ChatbotMount";
 import SaleBanner from "@/components/sale/SaleBanner";
+import SeasonalDivider from "@/components/seasonal/SeasonalDivider";
+import {
+  FooterLineSlot,
+  HeaderCenterSlot,
+  HeaderOrnamentsSlot,
+} from "@/components/seasonal/SeasonalSlots";
 import "./globals.css";
 import { pageMetadata, SITE_URL } from "@/lib/metadata";
 import type { Metadata } from "next";
@@ -47,6 +53,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full flex flex-col bg-background text-foreground">
+        <div className="relative">
         <header className="border-b border-line">
           <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-5">
             <Link
@@ -62,6 +69,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               />
               Kyler Wakefield
             </Link>
+            <HeaderCenterSlot />
             <nav className="nav-scroll flex gap-4 overflow-x-auto pr-6 text-sm text-muted sm:gap-6">
               {NAV_LINKS.map((link) => (
                 <Link
@@ -76,12 +84,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </div>
         </header>
         <SaleBanner />
+        <HeaderOrnamentsSlot />
+        </div>
 
         <main className="flex-1">{children}</main>
 
         <footer className="border-t border-line">
-          <div className="mx-auto max-w-5xl px-6 py-10 text-sm text-muted">
-            <div className="thread-rule mb-8" />
+          <div className="relative mx-auto max-w-5xl px-6 py-10 text-sm text-muted">
+            <SeasonalDivider className="mb-8" />
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               {OUTBOUND_LINKS.map((link) => (
                 <a
@@ -110,6 +120,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 Projects
               </Link>
             </div>
+            <FooterLineSlot />
           </div>
         </footer>
         <ChatbotMount />

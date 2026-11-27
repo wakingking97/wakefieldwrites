@@ -2,10 +2,13 @@ import Link from "next/link";
 import BookCover from "@/components/BookCover";
 import SubscribeBlock from "@/components/SubscribeBlock";
 import SaleHeroLine from "@/components/sale/SaleHeroLine";
+import KindleFreeBadge from "@/components/sale/KindleFreeBadge";
+import KindleHeroPrice from "@/components/sale/KindleHeroPrice";
+import SeasonalDivider from "@/components/seasonal/SeasonalDivider";
+import { HeroBackgroundSlot } from "@/components/seasonal/SeasonalSlots";
 import {
   EDITOR_ATTRIBUTION,
   EDITOR_QUOTE,
-  KINDLE_PRICE,
   KINDLE_UNLIMITED_NOTE,
   KINDLE_URL,
 } from "@/lib/book";
@@ -26,7 +29,8 @@ export default async function Home() {
 
   return (
     <div>
-      <section className="mx-auto grid max-w-5xl gap-12 px-6 pt-20 pb-16 sm:pt-28 md:grid-cols-[1.3fr_1fr] md:items-center">
+      <section className="relative isolate mx-auto grid max-w-5xl gap-12 px-6 pt-20 pb-16 sm:pt-28 md:grid-cols-[1.3fr_1fr] md:items-center">
+        <HeroBackgroundSlot />
         <div>
           <p className="mb-6 text-sm uppercase tracking-[0.2em] text-accent">
             Author &middot; Researcher &middot; The Human Species Project
@@ -53,7 +57,7 @@ export default async function Home() {
                 rel="noopener noreferrer"
                 className="inline-block rounded-full bg-accent px-6 py-3 text-sm font-medium text-black transition-opacity hover:opacity-90"
               >
-                Read it on Kindle &mdash; {KINDLE_PRICE}
+                Read it on Kindle &mdash; <KindleHeroPrice />
               </a>
               <p className="mt-2 pl-2 text-xs text-muted">
                 {KINDLE_UNLIMITED_NOTE}.
@@ -75,9 +79,12 @@ export default async function Home() {
           <SaleHeroLine />
         </div>
 
-        <Link href="/book" className="block transition-opacity hover:opacity-90">
-          <BookCover priority />
-        </Link>
+        <div className="relative">
+          <KindleFreeBadge />
+          <Link href="/book" className="block transition-opacity hover:opacity-90">
+            <BookCover priority />
+          </Link>
+        </div>
       </section>
 
       <section className="mx-auto max-w-5xl px-6 pb-16">
@@ -91,7 +98,7 @@ export default async function Home() {
         </blockquote>
       </section>
 
-      <div className="thread-rule mx-auto max-w-5xl" />
+      <SeasonalDivider className="mx-auto max-w-5xl" />
 
       <section className="mx-auto max-w-5xl px-6 py-16">
         <div className="grid gap-10 sm:grid-cols-3">
@@ -128,7 +135,7 @@ export default async function Home() {
 
       {latestInsight && (
         <>
-          <div className="thread-rule mx-auto max-w-5xl" />
+          <SeasonalDivider className="mx-auto max-w-5xl" />
           <section className="mx-auto max-w-5xl px-6 py-12">
             <Link
               href={`/insights/${latestInsight.slug}`}
@@ -159,7 +166,7 @@ export default async function Home() {
         </>
       )}
 
-      <div className="thread-rule mx-auto max-w-5xl" />
+      <SeasonalDivider className="mx-auto max-w-5xl" />
 
       <section className="mx-auto max-w-5xl px-6 py-16">
         <blockquote className="border-l-2 border-accent pl-6 font-serif text-2xl leading-snug text-foreground">

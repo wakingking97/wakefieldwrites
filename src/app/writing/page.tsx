@@ -3,6 +3,7 @@ import ArchiveList from "@/components/ArchiveList";
 import SubscribeBlock from "@/components/SubscribeBlock";
 import { getHspArticles } from "@/lib/hspFeed";
 import { pageMetadata } from "@/lib/metadata";
+import SeasonalDivider from "@/components/seasonal/SeasonalDivider";
 
 export const metadata = pageMetadata({
   title: "Writing — The Human Species Project | Kyler Wakefield",
@@ -68,7 +69,7 @@ export default async function WritingPage() {
         <SubscribeBlock />
       </div>
 
-      <div className="thread-rule my-16" />
+      <SeasonalDivider className="my-16" />
 
       <section id="archive" className="scroll-mt-8">
         <h2 className="font-serif text-3xl">The Full Archive</h2>

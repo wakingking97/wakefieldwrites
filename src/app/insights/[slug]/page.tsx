@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import InsightBody from "@/components/InsightBody";
 import { CATEGORY_LABELS, displayDate, getPublishedInsight } from "@/lib/insights";
 import { pageMetadata } from "@/lib/metadata";
+import SeasonalDivider from "@/components/seasonal/SeasonalDivider";
 
 export const revalidate = 300;
 
@@ -69,7 +70,8 @@ export default async function InsightPage({ params }: Props) {
         <InsightBody content={insight.hook_content} />
       </div>
 
-      <div className="mt-14 flex flex-wrap gap-4 border-t border-line pt-8">
+      <SeasonalDivider line="plain" className="mt-14" />
+      <div className="flex flex-wrap gap-4 pt-8">
         {insight.substack_url && (
           <a
             href={insight.substack_url}

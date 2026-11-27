@@ -1,6 +1,7 @@
 import ReviewForm from "@/components/ReviewForm";
 import { isSupabaseConfigured, supabase, type Review } from "@/lib/supabase";
 import { pageMetadata } from "@/lib/metadata";
+import SeasonalDivider from "@/components/seasonal/SeasonalDivider";
 
 export const metadata = pageMetadata({
   title: "Reviews — Pulling the Thread | Kyler Wakefield",
@@ -65,7 +66,7 @@ export default async function ReviewsPage() {
         )}
       </div>
 
-      <div className="thread-rule my-16 max-w-2xl" />
+      <SeasonalDivider className="my-16 max-w-2xl" />
 
       <h2 className="font-serif text-2xl">Share Your Review</h2>
 
