@@ -3,10 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase-server";
 import { setAdminFlash } from "@/lib/adminFlash";
-import { SETTING_KINDLE_BADGE, SETTING_SITE_THEME } from "@/lib/siteSettings";
+import { SETTING_KINDLE_BADGE, SETTING_SALE_BADGE, SETTING_SITE_THEME } from "@/lib/siteSettings";
 import {
   SETTINGS_BADGE_SAVED_OFF,
   SETTINGS_BADGE_SAVED_ON,
+  SETTINGS_SALE_BADGE_SAVED_OFF,
+  SETTINGS_SALE_BADGE_SAVED_ON,
   SETTINGS_THEME_SAVED,
 } from "@/lib/seasonalCopy";
 import { isKnownThemeId } from "@/components/seasonal/registry";
@@ -47,4 +49,12 @@ export async function saveKindleBadge(formData: FormData) {
   if (error) return setAdminFlash("error", `Saving the Kindle badge failed: ${error.message}`);
   revalidatePath("/admin/settings");
   await setAdminFlash("success", on ? SETTINGS_BADGE_SAVED_ON : SETTINGS_BADGE_SAVED_OFF);
+}
+
+export async function saveSaleBadge(formData: FormData) {
+  const on = formData.get("on") === "true";
+  const error = await saveSetting(SETTING_SALE_BADGE, on);
+  if (error) return setAdminFlash("error", `Saving the sale badge failed: ${error.message}`);
+  revalidatePath("/admin/settings");
+  await setAdminFlash("success", on ? SETTINGS_SALE_BADGE_SAVED_ON : SETTINGS_SALE_BADGE_SAVED_OFF);
 }

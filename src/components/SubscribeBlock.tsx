@@ -1,5 +1,6 @@
 // Themed subscribe block. Subscribing happens entirely on Substack's own
 // site; this site never receives or stores email addresses.
+import { CalloutBorderSlot } from "@/components/seasonal/SeasonalSlots";
 const SUBSCRIBE_URL = "https://thehumanspeciesproject.substack.com/subscribe";
 
 export default function SubscribeBlock({
@@ -8,7 +9,8 @@ export default function SubscribeBlock({
   heading?: string;
 }) {
   return (
-    <div className="rounded-lg border border-line bg-surface p-6 sm:p-8">
+    <div className="relative rounded-lg border border-line bg-surface p-6 sm:p-8">
+      <CalloutBorderSlot />
       <h2 className="font-serif text-xl">{heading}</h2>
       <p className="mt-2 max-w-xl text-sm leading-6 text-muted">
         Subscribe to The Human Species Project on Substack. New pieces go

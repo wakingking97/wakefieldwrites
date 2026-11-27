@@ -3,6 +3,7 @@ import type { SeasonalTheme } from "../types";
 import NewYearStars from "./Stars";
 import NewYearFlutes from "./Flutes";
 import NewYearConfetti from "./Confetti";
+import NewYearCallout from "./Callout";
 import styles from "./newyear.module.css";
 
 export const newYear: SeasonalTheme = {
@@ -11,7 +12,8 @@ export const newYear: SeasonalTheme = {
   slots: {
     headerOrnaments: NewYearStars,
     headerCenterPiece: NewYearFlutes,
-    heroBackground: NewYearConfetti,
+    pageBackground: NewYearConfetti,
+    calloutBorder: NewYearCallout,
     dividerVariants: [styles.streamer, styles.stars, styles.sparkle, styles.confettiDash, styles.poppers],
     footerLine: NEW_YEAR_FOOTER,
   },

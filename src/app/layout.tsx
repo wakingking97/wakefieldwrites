@@ -8,6 +8,7 @@ import {
   FooterLineSlot,
   HeaderCenterSlot,
   HeaderOrnamentsSlot,
+  PageBackgroundSlot,
 } from "@/components/seasonal/SeasonalSlots";
 import "./globals.css";
 import { pageMetadata, SITE_URL } from "@/lib/metadata";
@@ -123,6 +124,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <FooterLineSlot />
           </div>
         </footer>
+        <PageBackgroundSlot />
         <ChatbotMount />
         <Analytics />
       </body>

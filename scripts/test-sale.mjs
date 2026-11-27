@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import {
   isSaleActive,
   isKindleFreeActive,
-  isKindleBadgeVisible,
+  getHeroBadge,
   saleKnowledgeLines,
   kindleFreeKnowledgeLine,
   saleStateKey,
@@ -54,9 +54,6 @@ const KINDLE_CASES = [
 for (const [label, now, on] of KINDLE_CASES) {
   test(`Kindle free, ${label}: ${on ? "on" : "off"}`, () => {
     assert.equal(isKindleFreeActive(now), on);
-    // Badge = date window AND admin switch.
-    assert.equal(isKindleBadgeVisible(now, true), on);
-    assert.equal(isKindleBadgeVisible(now, false), false);
   });
 }
 
@@ -67,9 +64,39 @@ test("Kindle window is Pacific: Nov 27 00:00 Denver (= Nov 26 23:00 PST) is stil
   assert.equal(isKindleFreeActive(d("2026-11-29T01:00:00")), false);
 });
 
-test("admin badge switch off inside the window hides the badge", () => {
-  assert.equal(isKindleBadgeVisible(pt("2026-11-27T12:00:00"), false), false);
-  assert.equal(isKindleBadgeVisible(pt("2026-11-27T12:00:00"), true), true);
+// ---- getHeroBadge: one badge slot, Kindle then sale, never both.
+const ON = { kindleBadge: true, saleBadge: true };
+const HERO_CASES = [
+  ["Nov 26 23:59 Denver", d("2026-11-26T23:59:00"), null],
+  ["Nov 27 00:30 Denver (sale started, Kindle not yet)", d("2026-11-27T00:30:00"), null],
+  ["Nov 27 01:00 Denver (= 00:00 PST)", d("2026-11-27T01:00:00"), "kindle"],
+  ["Nov 28 23:59:59 Pacific", pt("2026-11-28T23:59:59"), "kindle"],
+  ["Nov 29 00:00 Pacific (handoff, no gap)", pt("2026-11-29T00:00:00"), "sale"],
+  ["Dec 31 23:59:59 Denver", d("2026-12-31T23:59:59"), "sale"],
+  ["Jan 1 00:00 Denver", d("2027-01-01T00:00:00"), null],
+];
+for (const [label, now, want] of HERO_CASES) {
+  test(`hero badge, ${label}: ${want}`, () => {
+    assert.equal(getHeroBadge(now, ON), want);
+  });
+}
+
+test("hero badge: Kindle switch off inside its window -> sale takes the slot", () => {
+  assert.equal(getHeroBadge(pt("2026-11-27T12:00:00"), { kindleBadge: false, saleBadge: true }), "sale");
+});
+
+test("hero badge: sale switch off after the Kindle days -> nothing", () => {
+  assert.equal(getHeroBadge(pt("2026-12-05T12:00:00"), { kindleBadge: true, saleBadge: false }), null);
+});
+
+test("hero badge: both switches off -> nothing, in either window", () => {
+  const OFF = { kindleBadge: false, saleBadge: false };
+  assert.equal(getHeroBadge(pt("2026-11-27T12:00:00"), OFF), null);
+  assert.equal(getHeroBadge(pt("2026-12-05T12:00:00"), OFF), null);
+});
+
+test("hero badge: sale switch off doesn't affect the Kindle days", () => {
+  assert.equal(getHeroBadge(pt("2026-11-27T12:00:00"), { kindleBadge: true, saleBadge: false }), "kindle");
 });
 
 test("Denver offset: Nov 27 00:00 Denver is 07:00 UTC", () => {
@@ -120,21 +147,28 @@ test("settings: rows parse to theme id + badge", () => {
       { key: "site_theme", value: "new_year" },
       { key: "kindle_badge", value: false },
     ]),
-    { siteTheme: "new_year", kindleBadge: false },
+    { siteTheme: "new_year", kindleBadge: false, saleBadge: true },
   );
 });
 
 test("settings: read failure / missing rows / bad values fall back to theme none, badge on", () => {
-  assert.deepEqual(FALLBACK_SETTINGS, { siteTheme: "none", kindleBadge: true });
+  assert.deepEqual(FALLBACK_SETTINGS, { siteTheme: "none", kindleBadge: true, saleBadge: true });
   assert.deepEqual(parseSiteSettings(null), FALLBACK_SETTINGS);
   assert.deepEqual(parseSiteSettings([]), FALLBACK_SETTINGS);
   assert.deepEqual(
     parseSiteSettings([
       { key: "site_theme", value: 42 },
       { key: "kindle_badge", value: "yes" },
+      { key: "sale_badge", value: null },
     ]),
     FALLBACK_SETTINGS,
   );
   assert.deepEqual(parseSettingsResponse("garbage"), FALLBACK_SETTINGS);
   assert.deepEqual(parseSettingsResponse({ siteTheme: "" }), FALLBACK_SETTINGS);
+});
+
+test("settings: sale_badge row parses; missing sale_badge defaults on", () => {
+  assert.equal(parseSiteSettings([{ key: "sale_badge", value: false }]).saleBadge, false);
+  assert.equal(parseSiteSettings([{ key: "kindle_badge", value: false }]).saleBadge, true);
+  assert.equal(parseSettingsResponse({ siteTheme: "none", kindleBadge: true }).saleBadge, true);
 });

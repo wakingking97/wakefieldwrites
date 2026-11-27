@@ -11,14 +11,44 @@ import {
   SETTINGS_BADGE_TURN_ON,
   SETTINGS_HEADING,
   SETTINGS_READ_ERROR,
+  SETTINGS_SALE_BADGE_HEADING,
+  SETTINGS_SALE_BADGE_HELP,
   SETTINGS_THEME_HEADING,
   SETTINGS_THEME_HELP,
   SETTINGS_THEME_SAVE,
   THEME_OFF_LABEL,
 } from "@/lib/seasonalCopy";
-import { saveKindleBadge, saveSiteTheme } from "./actions";
+import { saveKindleBadge, saveSaleBadge, saveSiteTheme } from "./actions";
 
 export const metadata: Metadata = { title: "Site settings" };
+
+// One on/off switch: shows the current state and a button that flips it.
+function SwitchForm({
+  action,
+  heading,
+  help,
+  on,
+}: {
+  action: (formData: FormData) => Promise<void>;
+  heading: string;
+  help: string;
+  on: boolean;
+}) {
+  return (
+    <form action={action} className="mt-6 rounded-lg border border-line bg-surface p-6">
+      <h2 className="font-serif text-lg text-foreground">{heading}</h2>
+      <p className="mt-1 text-sm leading-6 text-muted">{help}</p>
+      <p className="mt-4 text-sm text-foreground">{on ? SETTINGS_BADGE_ON : SETTINGS_BADGE_OFF}</p>
+      <input type="hidden" name="on" value={on ? "false" : "true"} />
+      <button
+        type="submit"
+        className="mt-3 rounded-full border border-line px-5 py-2 text-sm font-medium text-foreground transition-colors hover:border-accent"
+      >
+        {on ? SETTINGS_BADGE_TURN_OFF : SETTINGS_BADGE_TURN_ON}
+      </button>
+    </form>
+  );
+}
 
 export default async function SettingsPage() {
   const supabase = await createClient();
@@ -65,20 +95,18 @@ export default async function SettingsPage() {
         </button>
       </form>
 
-      <form action={saveKindleBadge} className="mt-6 rounded-lg border border-line bg-surface p-6">
-        <h2 className="font-serif text-lg text-foreground">{SETTINGS_BADGE_HEADING}</h2>
-        <p className="mt-1 text-sm leading-6 text-muted">{SETTINGS_BADGE_HELP}</p>
-        <p className="mt-4 text-sm text-foreground">
-          {settings.kindleBadge ? SETTINGS_BADGE_ON : SETTINGS_BADGE_OFF}
-        </p>
-        <input type="hidden" name="on" value={settings.kindleBadge ? "false" : "true"} />
-        <button
-          type="submit"
-          className="mt-3 rounded-full border border-line px-5 py-2 text-sm font-medium text-foreground transition-colors hover:border-accent"
-        >
-          {settings.kindleBadge ? SETTINGS_BADGE_TURN_OFF : SETTINGS_BADGE_TURN_ON}
-        </button>
-      </form>
+      <SwitchForm
+        action={saveKindleBadge}
+        heading={SETTINGS_BADGE_HEADING}
+        help={SETTINGS_BADGE_HELP}
+        on={settings.kindleBadge}
+      />
+      <SwitchForm
+        action={saveSaleBadge}
+        heading={SETTINGS_SALE_BADGE_HEADING}
+        help={SETTINGS_SALE_BADGE_HELP}
+        on={settings.saleBadge}
+      />
     </div>
   );
 }

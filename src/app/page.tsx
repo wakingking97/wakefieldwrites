@@ -2,10 +2,9 @@ import Link from "next/link";
 import BookCover from "@/components/BookCover";
 import SubscribeBlock from "@/components/SubscribeBlock";
 import SaleHeroLine from "@/components/sale/SaleHeroLine";
-import KindleFreeBadge from "@/components/sale/KindleFreeBadge";
+import HeroBadge from "@/components/sale/HeroBadge";
 import KindleHeroPrice from "@/components/sale/KindleHeroPrice";
 import SeasonalDivider from "@/components/seasonal/SeasonalDivider";
-import { HeroBackgroundSlot } from "@/components/seasonal/SeasonalSlots";
 import {
   EDITOR_ATTRIBUTION,
   EDITOR_QUOTE,
@@ -29,8 +28,7 @@ export default async function Home() {
 
   return (
     <div>
-      <section className="relative isolate mx-auto grid max-w-5xl gap-12 px-6 pt-20 pb-16 sm:pt-28 md:grid-cols-[1.3fr_1fr] md:items-center">
-        <HeroBackgroundSlot />
+      <section className="mx-auto grid max-w-5xl gap-12 px-6 pt-20 pb-16 sm:pt-28 md:grid-cols-[1.3fr_1fr] md:items-center">
         <div>
           <p className="mb-6 text-sm uppercase tracking-[0.2em] text-accent">
             Author &middot; Researcher &middot; The Human Species Project
@@ -80,7 +78,7 @@ export default async function Home() {
         </div>
 
         <div className="relative">
-          <KindleFreeBadge />
+          <HeroBadge />
           <Link href="/book" className="block transition-opacity hover:opacity-90">
             <BookCover priority />
           </Link>

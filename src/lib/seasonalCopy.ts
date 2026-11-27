@@ -8,6 +8,11 @@ export const KINDLE_BADGE_DATES = "Nov 27–28";
 export const KINDLE_BADGE_ARIA = "Free on Kindle, Nov 27–28. Opens Amazon in a new tab.";
 export const KINDLE_BUTTON_FREE = "Free"; // replaces the price on "Read it on Kindle — $2.99"
 
+// Homepage sale badge (same slot; takes over after the Kindle free days)
+export const SALE_BADGE_TITLE = "20% off signed copies";
+export const SALE_BADGE_DATES = "Through Dec 31";
+export const SALE_BADGE_ARIA = "20% off signed copies through Dec 31. Go to the book page.";
+
 // Theme names shown in admin, and each theme's footer line
 export const THEME_OFF_LABEL = "Off";
 export const WINTER_HOLIDAYS_LABEL = "Winter holidays";
@@ -33,5 +38,10 @@ export const SETTINGS_BADGE_TURN_ON = "Turn on";
 export const SETTINGS_BADGE_TURN_OFF = "Turn off";
 export const SETTINGS_BADGE_SAVED_ON = "Kindle free badge turned on.";
 export const SETTINGS_BADGE_SAVED_OFF = "Kindle free badge turned off.";
+export const SETTINGS_SALE_BADGE_HEADING = "Sale badge";
+export const SETTINGS_SALE_BADGE_HELP =
+  "The \"20% off signed copies\" badge above the book on the homepage. It only shows while the sale runs, after the Kindle free days, even when on.";
+export const SETTINGS_SALE_BADGE_SAVED_ON = "Sale badge turned on.";
+export const SETTINGS_SALE_BADGE_SAVED_OFF = "Sale badge turned off.";
 export const SETTINGS_READ_ERROR =
-  "Couldn't read the saved settings, so the site is using its fallbacks (theme off, badge on).";
+  "Couldn't read the saved settings, so the site is using its fallbacks (theme off, badges on).";

@@ -54,10 +54,24 @@ export function isKindleFreeActive(now: Date = new Date()): boolean {
   return within(now, KINDLE_FREE_START, KINDLE_FREE_END);
 }
 
-// Homepage "Free on Kindle" badge (and the hero button's "Free" label):
-// inside the KDP free days AND the admin "Kindle free badge" switch is on.
-export function isKindleBadgeVisible(now: Date, switchOn: boolean): boolean {
-  return switchOn && isKindleFreeActive(now);
+// The homepage hero badge slot above the book shows at most one badge:
+//   "kindle" — inside the KDP free days (Pacific) AND the Kindle switch is on.
+//   "sale"   — otherwise, sale active AND the sale switch is on AND it's at or
+//              after KINDLE_FREE_START (so the sale badge doesn't flash in the
+//              hour between the Denver sale start and the Pacific Kindle start).
+//   null     — otherwise.
+// Only "kindle" changes the hero button to "Free".
+export type HeroBadge = "kindle" | "sale" | null;
+
+export function getHeroBadge(
+  now: Date,
+  settings: { kindleBadge: boolean; saleBadge: boolean },
+): HeroBadge {
+  if (settings.kindleBadge && isKindleFreeActive(now)) return "kindle";
+  if (settings.saleBadge && isSaleActive(now) && now.getTime() >= KINDLE_FREE_START.getTime()) {
+    return "sale";
+  }
+  return null;
 }
 
 // Chat knowledge pack lines for the signed-copy section. Empty outside the

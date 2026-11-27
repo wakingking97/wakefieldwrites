@@ -20,37 +20,48 @@
   box-shadow: 0 0 4px currentColor;
 }
 
-/* Divider variants, rotated in this order. */
+/* Divider variants, rotated in this order. Big, few, high contrast. */
 .streamer {
-  --h: 6px;
-  background-size: 40px 6px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='6' viewBox='0 0 40 6'%3E%3Cpath d='M0 3q5-3 10 0t10 0 10 0 10 0' fill='none' stroke='%23c9a15a' stroke-width='1.1'/%3E%3Cpath d='M0 3q5 3 10 0t10 0 10 0 10 0' fill='none' stroke='%23c8ccd4' stroke-opacity='.75' stroke-width='.8'/%3E%3C/svg%3E");
+  --h: 14px;
+  background-size: 80px 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='14' viewBox='0 0 80 14'%3E%3Cpath d='M0 7Q20 1 40 7T80 7' fill='none' stroke='%23e0b768' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M0 7Q20 13 40 7T80 7' fill='none' stroke='%23dfe3ea' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 .stars {
-  --h: 8px;
-  background-size: 28px 8px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='8' viewBox='0 0 28 8'%3E%3Cpath d='M7 .8l.8 2.4 2.4.8-2.4.8L7 7.2l-.8-2.4L3.8 4l2.4-.8z' fill='%23c9a15a'/%3E%3Cpath d='M21 2l.5 1.5L23 4l-1.5.5L21 6l-.5-1.5L19 4l1.5-.5z' fill='%23c8ccd4' fill-opacity='.8'/%3E%3C/svg%3E");
+  --h: 18px;
+  background-size: 104px 18px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='104' height='18' viewBox='0 0 104 18'%3E%3Cpolygon points='26.00,0.50 28.25,5.91 34.08,6.37 29.64,10.18 31.00,15.88 26.00,12.82 21.00,15.88 22.36,10.18 17.92,6.37 23.75,5.91' fill='%23e0b768'/%3E%3Cpolygon points='78.00,3.00 79.59,6.82 83.71,7.15 80.57,9.83 81.53,13.85 78.00,11.70 74.47,13.85 75.43,9.83 72.29,7.15 76.41,6.82' fill='%23dfe3ea'/%3E%3C/svg%3E");
 }
 .sparkle {
-  --h: 4px;
+  --h: 16px;
   background:
-    radial-gradient(circle, rgba(255, 255, 255, 0.85) 0.8px, transparent 1.4px) 0 50% / 17px 4px repeat-x,
-    linear-gradient(90deg, rgba(201, 161, 90, 0.85), rgba(200, 204, 212, 0.7), rgba(201, 161, 90, 0.85)) center / 100% 1px no-repeat;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='16' viewBox='0 0 96 16'%3E%3Cpolygon points='48.00,0.50 49.59,6.41 55.50,8.00 49.59,9.59 48.00,15.50 46.41,9.59 40.50,8.00 46.41,6.41' fill='%23dfe3ea'/%3E%3C/svg%3E") center / 96px 16px repeat-x,
+    linear-gradient(90deg, #e0b768, #dfe3ea, #e0b768) center / 100% 2px no-repeat;
 }
 .confettiDash {
-  --h: 2px;
+  --h: 5px;
+  border-radius: 2.5px;
   background-image: repeating-linear-gradient(
     90deg,
-    #c9a15a 0 6px,
-    transparent 6px 11px,
-    #c8ccd4 11px 14px,
-    transparent 14px 20px,
-    #4a5f8f 20px 24px,
-    transparent 24px 30px
+    #e0b768 0 16px,
+    transparent 16px 26px,
+    #dfe3ea 26px 36px,
+    transparent 36px 46px,
+    #6d84b8 46px 54px,
+    transparent 54px 66px
   );
 }
 .poppers {
-  --h: 10px;
-  background-size: 48px 10px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='10' viewBox='0 0 48 10'%3E%3Cg stroke='%23c9a15a' stroke-width='.8' stroke-linecap='round'%3E%3Cpath d='M24 5V1.5M24 5v3.5M24 5h-3.5M24 5h3.5M24 5l-2.4-2.4M24 5l2.4-2.4M24 5l-2.4 2.4M24 5l2.4 2.4'/%3E%3C/g%3E%3Ccircle cx='24' cy='5' r='.9' fill='%23c8ccd4'/%3E%3C/svg%3E");
+  --h: 22px;
+  background-size: 120px 22px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='22' viewBox='0 0 120 22'%3E%3Cpath d='M63.50 11.00L70.00 11.00' stroke='%23e0b768' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M62.47 13.47L67.07 18.07' stroke='%23e0b768' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M60.00 14.50L60.00 21.00' stroke='%23e0b768' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M57.53 13.47L52.93 18.07' stroke='%23e0b768' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M56.50 11.00L50.00 11.00' stroke='%23e0b768' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M57.53 8.53L52.93 3.93' stroke='%23e0b768' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M60.00 7.50L60.00 1.00' stroke='%23e0b768' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M62.47 8.53L67.07 3.93' stroke='%23e0b768' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='60' cy='11' r='2' fill='%23dfe3ea'/%3E%3C/svg%3E");
+}
+
+/* Subscribe box top edge */
+.calloutStars {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -6px;
+  height: 12px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='12' viewBox='0 0 40 12'%3E%3Cpolygon points='10.00,0.80 11.38,4.11 14.95,4.39 12.23,6.72 13.06,10.21 10.00,8.34 6.94,10.21 7.77,6.72 5.05,4.39 8.62,4.11' fill='%23e0b768'/%3E%3Cpolygon points='30.00,2.40 30.95,4.69 33.42,4.89 31.54,6.50 32.12,8.91 30.00,7.62 27.88,8.91 28.46,6.50 26.58,4.89 29.05,4.69' fill='%23dfe3ea'/%3E%3C/svg%3E") 0 0 / 40px 12px repeat-x;
 }

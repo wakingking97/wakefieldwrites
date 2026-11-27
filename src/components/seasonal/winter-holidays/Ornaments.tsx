@@ -1,25 +1,24 @@
 "use client";
 
-import shared from "../seasonal.module.css";
+import HangingRow from "../HangingRow";
 import styles from "./winter.module.css";
 
 const GOLD = "#c9a15a";
 const RED = "#7a1f24";
 const PINE = "#2f5d45";
 
-// [left %, string length px, kind, color, shown on mobile]
-const ITEMS: [number, number, "ball" | "bell", string, boolean][] = [
-  [3, 12, "ball", GOLD, true],
-  [8, 18, "bell", GOLD, false],
-  [13, 10, "ball", RED, false],
-  [19, 16, "ball", PINE, true],
-  [81, 14, "ball", RED, true],
-  [87, 9, "bell", GOLD, false],
-  [92, 17, "ball", PINE, false],
-  [97, 11, "ball", GOLD, true],
+// Repeating sequence across the row: gold first, red and pine as touches.
+// Length 5 (coprime with the 2- and 3-step tablet/phone subsets), so every
+// viewport tier still gets the full mix.
+const SEQUENCE: ["ball" | "bell", string][] = [
+  ["ball", GOLD],
+  ["bell", GOLD],
+  ["ball", RED],
+  ["ball", GOLD],
+  ["ball", PINE],
 ];
 
-function Ornament({ len, kind, color }: { len: number; kind: "ball" | "bell"; color: string }) {
+export function Ornament({ len, kind, color }: { len: number; kind: "ball" | "bell"; color: string }) {
   const h = len + 12;
   return (
     <svg width="12" height={h} viewBox={`0 0 12 ${h}`} fill="none">
@@ -45,17 +44,12 @@ function Ornament({ len, kind, color }: { len: number; kind: "ball" | "bell"; co
 
 export default function WinterOrnaments() {
   return (
-    <div className={shared.hangRow}>
-      <div className={`${shared.edgeLights} ${styles.lights}`} />
-      {ITEMS.map(([left, len, kind, color, mobile]) => (
-        <div
-          key={left}
-          className={`${shared.hangItem} ${mobile ? "" : shared.hangDesktopOnly}`}
-          style={{ left: `${left}%`, opacity: 0.85 }}
-        >
-          <Ornament len={len} kind={kind} color={color} />
-        </div>
-      ))}
-    </div>
+    <HangingRow
+      lightsClassName={styles.lights}
+      renderPiece={(i, len) => {
+        const [kind, color] = SEQUENCE[i % SEQUENCE.length];
+        return <Ornament len={len} kind={kind} color={color} />;
+      }}
+    />
   );
 }

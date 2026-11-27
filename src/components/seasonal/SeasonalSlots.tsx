@@ -31,11 +31,23 @@ export function HeaderCenterSlot() {
   );
 }
 
-export function HeroBackgroundSlot() {
-  const Slot = useActiveTheme()?.slots.heroBackground;
+// Rendered once in the root layout.
+export function PageBackgroundSlot() {
+  const Slot = useActiveTheme()?.slots.pageBackground;
   if (!Slot) return null;
   return (
-    <div aria-hidden="true" className={styles.heroBackground}>
+    <div aria-hidden="true" className={styles.pageBackground}>
+      <Slot />
+    </div>
+  );
+}
+
+// Place inside a `relative` box; draws on its top edge only.
+export function CalloutBorderSlot() {
+  const Slot = useActiveTheme()?.slots.calloutBorder;
+  if (!Slot) return null;
+  return (
+    <div aria-hidden="true" className={styles.calloutBorder}>
       <Slot />
     </div>
   );

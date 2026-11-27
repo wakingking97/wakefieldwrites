@@ -2,10 +2,11 @@
 
 import styles from "./seasonal.module.css";
 
-// Shared CSS-only falling layer (snow, confetti). Positions are
-// deterministic, so every render is identical. About 30 pieces on desktop,
-// 14 on small screens (CSS hides the rest). Under prefers-reduced-motion
-// the pieces stay still where they are.
+// Shared CSS-only falling layer (snow, confetti), rendered once inside the
+// fixed page-background slot. Positions are deterministic, so every render
+// is identical. About 30 pieces on desktop, 14 on small screens (CSS hides
+// the rest). Transform-only animation (compositor, no layout). Under
+// prefers-reduced-motion the pieces stay still, scattered over the screen.
 const COUNT = 30;
 
 function rand(i: number, salt: number) {
@@ -23,7 +24,7 @@ export default function FallingLayer({
   return (
     <div className={styles.fallLayer}>
       {Array.from({ length: COUNT }, (_, i) => {
-        const duration = 18 + rand(i, 2) * 14; // 18–32 s: slow
+        const duration = 22 + rand(i, 2) * 16; // 22–38 s per screen height: slow
         return (
           <span
             key={i}
@@ -34,7 +35,7 @@ export default function FallingLayer({
                 color: colors[i % colors.length],
                 animationDuration: `${duration.toFixed(1)}s`,
                 animationDelay: `-${(rand(i, 3) * duration).toFixed(1)}s`,
-                "--y": `${Math.round(rand(i, 4) * 600)}px`,
+                "--yf": rand(i, 4).toFixed(3),
                 "--drift": `${Math.round((rand(i, 5) - 0.5) * 60)}px`,
                 "--s": (0.6 + rand(i, 6) * 0.8).toFixed(2),
               } as React.CSSProperties

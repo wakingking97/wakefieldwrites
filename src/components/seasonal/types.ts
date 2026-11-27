@@ -12,8 +12,11 @@ export type SeasonalTheme = {
     // Small piece between Kyler's name and the nav. Hidden under md, and
     // hidden automatically when the gap is too narrow.
     headerCenterPiece?: ComponentType;
-    // Falling layer behind the homepage hero text.
-    heroBackground?: ComponentType;
+    // Falling layer (snow, confetti) in one fixed layer behind all content
+    // on every public page.
+    pageBackground?: ComponentType;
+    // Thin themed top edge on callout boxes (the Substack subscribe box).
+    calloutBorder?: ComponentType;
     // CSS class names for the divider overlay, rotated in page order so no
     // two dividers in a row look the same.
     dividerVariants?: string[];
