@@ -13,6 +13,8 @@ import {
 } from "@/lib/book";
 import { CATEGORY_LABELS, displayDate, getPublishedInsights, teaser } from "@/lib/insights";
 import { pageMetadata } from "@/lib/metadata";
+import { getHeroBadge } from "@/lib/sale";
+import { readSiteSettings } from "@/lib/siteSettingsServer";
 
 export const revalidate = 300;
 
@@ -24,7 +26,14 @@ export const metadata = pageMetadata({
 });
 
 export default async function Home() {
-  const [latestInsight] = await getPublishedInsights(1);
+  const [[latestInsight], { settings }] = await Promise.all([
+    getPublishedInsights(1),
+    readSiteSettings(),
+  ]);
+  // Reserve the hero promo card's slot in the static HTML (no layout shift
+  // when the card renders after hydration). The card itself is still
+  // decided in the browser; see HeroBadge.
+  const reserveHeroBadge = getHeroBadge(new Date(), settings) !== null;
 
   return (
     <div>
@@ -78,7 +87,7 @@ export default async function Home() {
         </div>
 
         <div className="relative">
-          <HeroBadge />
+          <HeroBadge reserved={reserveHeroBadge} />
           <Link href="/book" className="block transition-opacity hover:opacity-90">
             <BookCover priority />
           </Link>

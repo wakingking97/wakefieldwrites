@@ -2,16 +2,22 @@
 // the admin "Site settings" page. Kyler edits copy here.
 // (Kindle free-day dates live in src/lib/sale.ts.)
 
-// Homepage Kindle badge + hero button
+// Homepage hero promo card (one slot above the 3D book). Three tiers:
+// eyebrow (shown in small caps), headline, detail line, then the call to
+// action. The whole card is the link. No exclamation marks.
+// Kindle free days:
+export const KINDLE_BADGE_EYEBROW = "Limited time";
 export const KINDLE_BADGE_TITLE = "Free on Kindle";
-export const KINDLE_BADGE_DATES = "Nov 27–28";
-export const KINDLE_BADGE_ARIA = "Free on Kindle, Nov 27–28. Opens Amazon in a new tab.";
+export const KINDLE_BADGE_DATES = "Nov 27–28 only";
+export const KINDLE_BADGE_CTA = "Get it free on Amazon";
+export const KINDLE_BADGE_NEW_TAB = "(opens Amazon in a new tab)"; // screen readers only
 export const KINDLE_BUTTON_FREE = "Free"; // replaces the price on "Read it on Kindle — $2.99"
 
-// Homepage sale badge (same slot; takes over after the Kindle free days)
+// Sale (same slot; takes over after the Kindle free days)
+export const SALE_BADGE_EYEBROW = "Holiday Thread Sale";
 export const SALE_BADGE_TITLE = "20% off signed copies";
-export const SALE_BADGE_DATES = "Through Dec 31";
-export const SALE_BADGE_ARIA = "20% off signed copies through Dec 31. Go to the book page.";
+export const SALE_BADGE_DATES = "Through Dec 31 · shipping included";
+export const SALE_BADGE_CTA = "Shop signed copies";
 
 // Theme names shown in admin, and each theme's footer line
 export const THEME_OFF_LABEL = "Off";

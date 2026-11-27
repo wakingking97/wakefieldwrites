@@ -1,5 +1,4 @@
-import { supabase } from "@/lib/supabase";
-import { FALLBACK_SETTINGS, parseSiteSettings } from "@/lib/siteSettings";
+import { readSiteSettings } from "@/lib/siteSettingsServer";
 
 // Public, read-only settings for the seasonal theme and Kindle badge.
 // Reads with the anon key (RLS: select only). Cached at Vercel's edge for
@@ -7,18 +6,7 @@ import { FALLBACK_SETTINGS, parseSiteSettings } from "@/lib/siteSettings";
 // admin change reaches every visitor within about a minute, no deploy.
 // Never errors: on any failure it returns the fallbacks (theme off, badge on).
 export async function GET() {
-  let settings = FALLBACK_SETTINGS;
-  let ok = false;
-  try {
-    if (supabase) {
-      const { data, error } = await supabase.from("site_settings").select("key, value");
-      if (error) throw error;
-      settings = parseSiteSettings(data);
-      ok = true;
-    }
-  } catch (err) {
-    console.error("site-settings: read failed, using fallbacks", err);
-  }
+  const { settings, ok } = await readSiteSettings();
   return Response.json(settings, {
     headers: {
       "Cache-Control": ok
