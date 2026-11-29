@@ -619,6 +619,17 @@ That's all: the admin selector and the layout pick it up. Never rename an id onc
 - **Off:** no badge (switches off or outside the dates) renders nothing and reserves nothing. Verified with the server clock moved to Jan 2027: no slot in the SSR HTML, and the hero is pixel-identical to HEAD at 1280/1024/768/390, both at the top and the bottom of the float. Badge visibility stays independent of the site theme (as before). With theme Off and badges off, the hero is the pre-badge hero.
 - **Verified:** tsc, eslint, build clean; `npm run test:sale` 33/33. Exactly one `[data-hero-badge]` and one slot in the DOM in each state; button stays 213 px. Reduced motion: 0 running animations; the hover colour transition is off under reduced motion. Screenshots of both states at 1280/1024/768/390, each at the top and the bottom of the float, plus focus-ring shots with the winter theme on.
 
+## 5an. /book: Amazon print prices + signed-copy line — BUILT, committed locally — 2026-11-29
+
+Goal: show the difference between buying on Amazon and buying a signed copy direct at a glance. Display only: PayPal button, webhook, `parseFormat()`, inventory, orders, sale helpers and /admin untouched (diff is `src/app/book/page.tsx`, `src/lib/book.ts`, `src/features/chatbot/config.ts`).
+- **Amazon print prices:** one line directly under the "Amazon (print)" / "Barnes & Noble" row, starting under the Amazon button: "Paperback $12.99 · Hardcover $23.89" (screen readers hear "Amazon print prices:" first). Uses the existing `PAPERBACK_PRICE` / `HARDCOVER_PRICE` in `src/lib/book.ts` (re-checked in KDP 2026-11-29, comment updated), so a KDP reprice is still a one-line change. The button row itself is unchanged. A first try put the caption inside a column under the button; it wrapped with a stray "·" and squeezed the button at 390 px, so it was moved below the row.
+- **Signed-copy line:** new `SIGNED_COPY_DIRECT_LINE` in `src/lib/book.ts` ("Every signed copy is signed by me and ships directly from me. You can't get a signed copy on Amazon."), shown in the signed-copy card right above the PayPal widget (after the sale price list when the sale is on).
+- **Sale:** no new logic. During the sale the 5al strike-through list still shows; after Dec 31 it disappears and the card is the pre-change card plus the new line. Nothing says signed copies are cheaper.
+- **Chat:** "Buying the book" already listed the Amazon print prices from the same constants; added Kyler's signed-copy line (from the constant) and an instruction not to call either option cheaper or a better deal.
+- **Verified:** tsc, eslint, build clean. Playwright screenshots of /book at 1280 and 390 with the browser clock mocked to Dec 10 2026 (sale) and Jan 5 2027 (after): caption on one line at both widths, 3 struck-through prices during the sale and 0 after, no horizontal overflow, new line 16 px above the PayPal widget, nothing over the 3D book or the chat bubble. /admin, /admin/settings, /admin/reviews still redirect to login (no admin files changed).
+- **Not verified:** PayPal widget at 390 px in the sale state (the hosted embed was slow to load in that run; it loaded in the 1280 sale run and the 390 post-sale run, and the layout above it is identical). Live site needs the push.
+- **Repetition to decide on:** the card already had "Every copy ordered here is personally signed and ships directly from the author. Same book — you just can't get this one on Amazon." The brief said to change nothing else, so it stays, and the card now says nearly the same thing twice. Kyler: say whether to drop the older paragraph.
+
 ## 6. Open items / needs from Kyler
 
 - [x] ~~Real book description/back-cover copy~~ — using manuscript's own "About This Book" text, confirmed
@@ -663,6 +674,7 @@ That's all: the admin selector and the layout pick it up. Never rename an id onc
 - [ ] **NEW 2026-10-26 — Site chat (5ad):** Kyler to create a separate Anthropic workspace with a spend limit and add `ANTHROPIC_API_KEY_CHAT` and `CHAT_IP_SALT` to Vercel (Production, Sensitive), push, then try the four starter questions plus "How much is shipping?" live and check `/admin/chats`.
 - [ ] **NEW 2026-11-26 — Holiday sale (5al):** push before Nov 27. Check the PayPal discount ends Dec 31 / remove it Jan 1. Fill in `CHRISTMAS_SHIPPING_NOTE` in `src/lib/sale.ts` when the cutoff date is known.
 - [ ] **NEW 2026-11-26 — Seasonal theme (5am):** push. Theme is live as "Winter holidays" the moment the deploy lands. Switch to **"New Year"** in /admin/settings on Dec 31 or Jan 1, then to **"Off"** when done. Kindle badge and Sale badge switches are On; Kindle shows Nov 27–28 (Pacific), then the sale badge through Dec 31. Decide whether the News page should get a subscribe box (it has none, so no themed border there).
+- [ ] **NEW 2026-11-29 — /book Amazon prices + signed-copy line (5an):** push. Decide whether to remove the older "Every copy ordered here is personally signed…" paragraph, now that the new line says the same thing.
 
 ## 7. How to pick this back up
 

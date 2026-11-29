@@ -15,6 +15,7 @@ import {
   PAPERBACK_PRICE,
   PAPERBACK_URL,
   PUBLISHED_DATE,
+  SIGNED_COPY_DIRECT_LINE,
   SIGNED_COPY_OPTIONS,
   SIGNED_COPY_SHIPPING_NOTE,
 } from "@/lib/book";
@@ -91,6 +92,8 @@ async function buildKnowledge(): Promise<string> {
         "",
         "Signed copies, bought directly from Kyler on /book (personally signed, shipped directly from the author, paid through PayPal):",
         ...SIGNED_COPY_OPTIONS.map((o) => `- ${o.name}: ${o.price}`),
+        `Kyler's line on /book, above the PayPal button: "${SIGNED_COPY_DIRECT_LINE}"`,
+        "The Amazon print prices and the signed-copy prices are simply listed side by side on /book; don't describe either as cheaper or a better deal.",
         // Date-gated, checked at request time on the server (src/lib/sale.ts).
         ...saleKnowledgeLines(new Date(), SIGNED_COPY_OPTIONS),
         ...[kindleFreeKnowledgeLine(new Date())].filter((l) => l !== null),

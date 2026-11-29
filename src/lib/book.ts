@@ -11,7 +11,9 @@ export const EDITOR_QUOTE =
 export const EDITOR_ATTRIBUTION =
   "Margaret Manos, editor of Pulling the Thread (via Reedsy) · 25+ years, 90+ books";
 
-// Print prices on Amazon (checked live 2026-10-15, PROJECT_BIBLE 5ab).
+// Print prices on Amazon (checked in KDP 2026-11-29). Shown under the
+// "Amazon (print)" button on /book and in the chat assistant's knowledge pack,
+// so a KDP reprice is a one-line change here.
 export const PAPERBACK_URL = "https://www.amazon.com/dp/B0HFVRZQD6";
 export const PAPERBACK_PRICE = "$12.99";
 export const HARDCOVER_URL = "https://www.amazon.com/dp/B0HFVXC1JC";
@@ -24,6 +26,9 @@ export const PUBLISHED_DATE = "June 4, 2026";
 // prices already include shipping (Kyler, 2026-11-01). salePrice is shown
 // only during the holiday sale (dates and copy in src/lib/sale.ts).
 export const SIGNED_COPY_SHIPPING_NOTE = "Prices include shipping.";
+// Shown above the PayPal widget on /book and quoted in the chat knowledge pack.
+export const SIGNED_COPY_DIRECT_LINE =
+  "Every signed copy is signed by me and ships directly from me. You can't get a signed copy on Amazon.";
 export const SIGNED_COPY_OPTIONS = [
   { name: "Paperback", price: "$25", salePrice: "$20" },
   { name: "Hardcover Case Laminate", price: "$35", salePrice: "$28" },

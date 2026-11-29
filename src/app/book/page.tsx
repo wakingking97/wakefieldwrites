@@ -5,9 +5,12 @@ import PayPalButton from "@/components/PayPalButton";
 import SignedCopySalePrices from "@/components/sale/SignedCopySalePrices";
 import {
   BOOK_PAGES,
+  HARDCOVER_PRICE,
   KINDLE_PRICE,
   KINDLE_UNLIMITED_NOTE,
   KINDLE_URL,
+  PAPERBACK_PRICE,
+  SIGNED_COPY_DIRECT_LINE,
   SIGNED_COPY_SHIPPING_NOTE,
 } from "@/lib/book";
 import { pageMetadata } from "@/lib/metadata";
@@ -107,6 +110,11 @@ export default function BookPage() {
                 Barnes &amp; Noble
               </a>
             </div>
+            {/* Amazon print prices, directly under the Amazon (print) button. */}
+            <p className="mt-2 pl-5 text-xs leading-5 text-muted">
+              <span className="sr-only">Amazon print prices: </span>
+              Paperback {PAPERBACK_PRICE} &middot; Hardcover {HARDCOVER_PRICE}
+            </p>
             <p className="mt-4 text-xs text-muted">
               Hardcover &middot; Paperback &middot; Kindle &middot; {BOOK_PAGES} pages.
             </p>
@@ -135,6 +143,9 @@ export default function BookPage() {
               {SIGNED_COPY_SHIPPING_NOTE}
             </p>
             <SignedCopySalePrices />
+            <p className="mt-4 text-sm leading-6 text-foreground">
+              {SIGNED_COPY_DIRECT_LINE}
+            </p>
             <div className="mt-4">
               <PayPalButton />
             </div>
