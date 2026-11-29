@@ -2,6 +2,7 @@ import "server-only";
 
 import { ABOUT_BIO } from "@/lib/aboutBio";
 import {
+  AMAZON_REVIEW_URL,
   BARNES_NOBLE_URL,
   BOOK_DESCRIPTION,
   BOOK_PAGES,
@@ -24,7 +25,6 @@ import { kindleFreeKnowledgeLine, saleKnowledgeLines, saleStateKey } from "@/lib
 import { CATEGORY_LABELS, displayDate, getPublishedInsights } from "@/lib/insights";
 import { SITE_URL } from "@/lib/metadata";
 import { OTHER_PROJECTS } from "@/lib/otherProjects";
-import { supabase } from "@/lib/supabase";
 import { SAMPLE_PAGES } from "@/components/sampleContent";
 import type { ChatbotConfig } from "./types";
 
@@ -40,7 +40,6 @@ const SITE_MAP: { path: string; description: string }[] = [
   { path: "/sample", description: "Read a Sample: a flipbook of the book's front matter and the opening of Part One." },
   { path: "/writing", description: "Writing: The Human Species Project on Substack, with the full archive of articles." },
   { path: "/insights", description: "News: short posts about new Substack pieces, book updates, and notes from Kyler." },
-  { path: "/reviews", description: "Reviews: approved reader reviews, plus a form to submit your own." },
   { path: "/about", description: "About: Kyler's bio in his own words." },
   { path: "/contact", description: `Contact: Kyler's email address, ${CONTACT_EMAIL}.` },
   { path: "/projects", description: "Projects: Kyler's writing projects and other ventures, including Korale." },
@@ -98,6 +97,8 @@ async function buildKnowledge(): Promise<string> {
         ...saleKnowledgeLines(new Date(), SIGNED_COPY_OPTIONS),
         ...[kindleFreeKnowledgeLine(new Date())].filter((l) => l !== null),
         "",
+        `Reviews: apart from the editor's review above, this site doesn't show or collect reader reviews (the old /reviews page now redirects to /book). If a visitor asks about reviews or how to leave one, say that if they've read the book, an honest review on Amazon helps other readers find it, and link to [Amazon's review page](${AMAZON_REVIEW_URL}). Never ask for a particular star rating or suggest anything in return.`,
+        "",
         `Shipping for signed copies: the prices listed above already include shipping (${SIGNED_COPY_SHIPPING_NOTE}). For other shipping questions (where it ships, how long it takes), the answer is not known here: offer ${CONTACT_EMAIL}.`,
       ].join("\n"),
     ),
@@ -113,18 +114,6 @@ async function buildKnowledge(): Promise<string> {
           .join("\n"),
       ).join("\n\n"),
     ),
-    section("Reader reviews (approved, from /reviews)", async () => {
-      if (!supabase) return "";
-      const { data, error } = await supabase
-        .from("reviews")
-        .select("name, role, review_text, created_at")
-        .eq("approved", true)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data ?? [])
-        .map((r) => `- "${r.review_text}" — ${r.name}${r.role ? `, ${r.role}` : ""}`)
-        .join("\n");
-    }),
     section("News posts (published, from /insights)", async () => {
       const now = Date.now();
       const posts = (await getPublishedInsights()).filter(

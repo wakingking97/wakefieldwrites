@@ -16,7 +16,7 @@ export default function PrivacyPage() {
       <h1 className="mt-4 font-serif text-4xl leading-tight sm:text-5xl">
         Privacy Policy
       </h1>
-      <p className="mt-4 text-sm text-muted">Last updated November 2, 2026.</p>
+      <p className="mt-4 text-sm text-muted">Last updated November 29, 2026.</p>
 
       <div className="mt-10 space-y-8 text-base leading-8 text-muted">
         <div>
@@ -24,18 +24,14 @@ export default function PrivacyPage() {
             What this site collects
           </h2>
           <p className="mt-3">
-            If you submit a review on the{" "}
-            <Link href="/reviews" className="text-accent hover:underline">
-              Reviews
-            </Link>{" "}
-            page, we store the name, optional title/role, and review text you
-            enter. That information is stored in a Supabase database and is
-            reviewed before it&rsquo;s published publicly on this site.
+            This site no longer collects reader reviews. Reviews submitted
+            through the site before November 29, 2026 (name, optional
+            title/role, and review text) are kept in a Supabase database.
           </p>
           <p className="mt-3">
-            Apart from that, signed-copy orders, and the site chat described
-            below, browsing the site doesn&rsquo;t submit any of your
-            information to us.
+            Apart from signed-copy orders and the site chat described below,
+            browsing the site doesn&rsquo;t submit any of your information to
+            us.
           </p>
         </div>
 

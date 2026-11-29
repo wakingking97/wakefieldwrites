@@ -4,12 +4,14 @@ import BookCover from "@/components/BookCover";
 import PayPalButton from "@/components/PayPalButton";
 import SignedCopySalePrices from "@/components/sale/SignedCopySalePrices";
 import {
+  AMAZON_REVIEW_URL,
   BOOK_PAGES,
   HARDCOVER_PRICE,
   KINDLE_PRICE,
   KINDLE_UNLIMITED_NOTE,
   KINDLE_URL,
   PAPERBACK_PRICE,
+  REVIEW_ASK_LINE,
   SIGNED_COPY_DIRECT_LINE,
   SIGNED_COPY_SHIPPING_NOTE,
 } from "@/lib/book";
@@ -114,6 +116,16 @@ export default function BookPage() {
             <p className="mt-2 pl-5 text-xs leading-5 text-muted">
               <span className="sr-only">Amazon print prices: </span>
               Paperback {PAPERBACK_PRICE} &middot; Hardcover {HARDCOVER_PRICE}
+            </p>
+            <p className="mt-3 text-xs leading-5">
+              <a
+                href={AMAZON_REVIEW_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-muted underline decoration-line underline-offset-2 transition-colors hover:text-accent"
+              >
+                {REVIEW_ASK_LINE}
+              </a>
             </p>
             <p className="mt-4 text-xs text-muted">
               Hardcover &middot; Paperback &middot; Kindle &middot; {BOOK_PAGES} pages.

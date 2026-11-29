@@ -18,6 +18,18 @@ export const PAPERBACK_URL = "https://www.amazon.com/dp/B0HFVRZQD6";
 export const PAPERBACK_PRICE = "$12.99";
 export const HARDCOVER_URL = "https://www.amazon.com/dp/B0HFVXC1JC";
 export const HARDCOVER_PRICE = "$23.89";
+// Asking readers for an Amazon review (/book and /thank-you). The site no
+// longer collects reviews itself (PROJECT_BIBLE 5ao). Keep the wording
+// neutral: an honest review from anyone who has read it, nothing offered in
+// return, no star counts. AMAZON_REVIEW_URL goes through Amazon sign-in and
+// then opens the write-a-review form for the Kindle edition (checked
+// 2026-11-29); fallback if Amazon ever breaks it: KINDLE_URL.
+export const AMAZON_REVIEW_URL =
+  "https://www.amazon.com/review/create-review?asin=B0H1G4SSJP";
+export const REVIEW_ASK_LINE =
+  "If you've read the book, an honest review on Amazon helps other readers find it.";
+export const THANK_YOU_REVIEW_LINE =
+  "When you've had a chance to read it, an honest review on Amazon helps other readers find the book.";
 export const BARNES_NOBLE_URL =
   "https://www.barnesandnoble.com/w/pulling-the-thread-kyler-wakefield/1150213186?ean=9798256364335";
 export const PUBLISHED_DATE = "June 4, 2026";

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AMAZON_REVIEW_URL, THANK_YOU_REVIEW_LINE } from "@/lib/book";
 import { pageMetadata } from "@/lib/metadata";
 
 // Where PayPal sends buyers after a signed-copy purchase. Kyler sets this URL
@@ -44,6 +45,17 @@ export default function ThankYouPage() {
           &mdash; Kyler Wakefield
         </p>
       </div>
+
+      <p className="mt-8 text-sm leading-7 text-muted">
+        <a
+          href={AMAZON_REVIEW_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline decoration-line underline-offset-2 transition-colors hover:text-accent"
+        >
+          {THANK_YOU_REVIEW_LINE}
+        </a>
+      </p>
 
       <Link
         href="/"

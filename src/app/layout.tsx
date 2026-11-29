@@ -46,7 +46,6 @@ const NAV_LINKS = [
   { href: "/sample", label: "Read a Sample" },
   { href: "/writing", label: "Writing" },
   { href: "/insights", label: "News" },
-  { href: "/reviews", label: "Reviews" },
   { href: "/about", label: "About" },
 ];
 
