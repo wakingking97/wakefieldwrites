@@ -11,6 +11,7 @@ export type AdminOrder = {
   id: number;
   created_at: string;
   paypal_order_id: string;
+  paypal_capture_id: string | null;
   format: BookFormat | null;
   quantity: number;
   buyer_name: string | null;
@@ -33,25 +34,70 @@ export type AdminInventory = {
 
 const inputClass =
   "rounded-md border border-line bg-background px-3 py-2 text-sm text-foreground";
+// Where the order came from. IPN rows are keyed "ipn-<txn_id>"; everything
+// else (including "capture-<id>" rows) came from the REST webhook.
+export function orderSource(order: Pick<AdminOrder, "paypal_order_id">): "IPN" | "Webhook" {
+  return order.paypal_order_id.startsWith("ipn-") ? "IPN" : "Webhook";
+}
+
+// No buyer (name or email) or no shipping address: Kyler has to look the
+// sale up in PayPal before he can ship it.
+export function isMissingDetails(order: AdminOrder): boolean {
+  const noBuyer = !order.buyer_name && !order.buyer_email;
+  const noAddress = !formatAddress(order.shipping_address);
+  return noBuyer || noAddress;
+}
+
 const buttonClass =
   "rounded-full bg-accent px-4 py-2 text-xs font-medium text-black transition-opacity hover:opacity-90";
 
 export function OrdersView({
   orders,
   inventory,
+  ordersError = null,
+  inventoryError = null,
 }: {
   orders: AdminOrder[];
   inventory: AdminInventory[];
+  ordersError?: string | null;
+  inventoryError?: string | null;
 }) {
   const flagged = orders.filter((o) => o.format === null);
+  const missingDetails = orders.filter(isMissingDetails);
   const oversold = inventory.filter((i) => i.signed_copies_on_hand < 0);
 
   return (
     <div>
       <h1 className="font-serif text-2xl text-foreground">Orders</h1>
 
-      {(flagged.length > 0 || oversold.length > 0) && (
+      {(ordersError || inventoryError) && (
+        <div
+          role="alert"
+          className="mt-6 space-y-2 rounded-lg border-2 border-red-500 bg-red-500/10 p-4 text-sm text-red-400"
+        >
+          <p className="font-medium">
+            Couldn&rsquo;t load {ordersError ? "orders" : "inventory"} from
+            the database. The list below is NOT a real &ldquo;no
+            orders&rdquo;. Reload the page; if this keeps happening, check
+            Supabase.
+          </p>
+          {ordersError && <p className="font-mono text-xs">Orders: {ordersError}</p>}
+          {inventoryError && (
+            <p className="font-mono text-xs">Inventory: {inventoryError}</p>
+          )}
+        </div>
+      )}
+
+      {(flagged.length > 0 || oversold.length > 0 || missingDetails.length > 0) && (
         <div className="mt-6 space-y-2 rounded-lg border border-red-400 p-4 text-sm text-red-400">
+          {missingDetails.length > 0 && (
+            <p>
+              {missingDetails.length} order
+              {missingDetails.length === 1 ? " is" : "s are"} missing buyer or
+              shipping details. Look {missingDetails.length === 1 ? "it" : "them"}{" "}
+              up in PayPal before shipping.
+            </p>
+          )}
           {flagged.length > 0 && (
             <p>
               {flagged.length} order{flagged.length === 1 ? "" : "s"} with an
@@ -122,7 +168,7 @@ export function OrdersView({
       </div>
 
       <div className="mt-10 space-y-3">
-        {orders.length === 0 && (
+        {orders.length === 0 && !ordersError && (
           <p className="text-sm text-muted">
             No orders yet. Orders appear here automatically once the PayPal
             webhook is live and receiving real purchases.
@@ -131,11 +177,12 @@ export function OrdersView({
 
         {orders.map((order) => {
           const address = formatAddress(order.shipping_address);
+          const missing = isMissingDetails(order);
           return (
             <div
               key={order.id}
               className={`rounded-lg border bg-surface p-4 text-sm ${
-                order.format === null ? "border-red-400" : "border-line"
+                order.format === null || missing ? "border-red-400" : "border-line"
               }`}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -163,7 +210,7 @@ export function OrdersView({
                     {order.amount ? `${order.amount} ${order.currency ?? ""}` : "—"}
                   </p>
                   <p className="text-xs uppercase tracking-[0.1em] text-muted">
-                    {order.status}
+                    {order.status} &middot; {orderSource(order)}
                   </p>
                 </div>
               </div>
@@ -171,6 +218,23 @@ export function OrdersView({
               {address && (
                 <p className="mt-3 whitespace-pre-line text-xs text-muted">
                   {address}
+                </p>
+              )}
+
+              {missing && (
+                <p className="mt-3 text-xs font-medium text-red-400">
+                  DETAILS MISSING: no{" "}
+                  {[
+                    !order.buyer_name && !order.buyer_email && "buyer",
+                    !address && "shipping address",
+                  ]
+                    .filter(Boolean)
+                    .join(" or ")}{" "}
+                  came with this sale. Check PayPal
+                  {order.paypal_capture_id
+                    ? ` (transaction ${order.paypal_capture_id})`
+                    : ""}{" "}
+                  before shipping.
                 </p>
               )}
 
@@ -228,7 +292,11 @@ export function OrdersView({
               )}
 
               <p className="mt-3 text-[11px] text-muted">
-                PayPal order {order.paypal_order_id}
+                Via {orderSource(order)} &middot; PayPal order{" "}
+                {order.paypal_order_id}
+                {order.paypal_capture_id &&
+                  !order.paypal_order_id.endsWith(order.paypal_capture_id) &&
+                  ` · transaction ${order.paypal_capture_id}`}
               </p>
             </div>
           );

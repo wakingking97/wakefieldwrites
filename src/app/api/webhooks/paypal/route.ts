@@ -1,11 +1,21 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { createServiceClient, isSupabaseServiceConfigured } from "@/lib/supabase-service";
-import { recordOrder, sendNewOrderEmail, type PayPalOrder } from "@/lib/orders";
+import {
+  buildOrderRowFromCapture,
+  recordOrder,
+  recordOrderRow,
+  sendNewOrderEmail,
+  type PayPalCapture,
+  type PayPalOrder,
+  type RecordOrderResult,
+} from "@/lib/orders";
 
 // PayPal webhook: verifies the signature, then on a completed capture
 // records the order (always, even if the edition can't be identified),
 // applies it to signed-copy inventory exactly once, and emails Kyler.
 // Format detection, recording and the email live in src/lib/orders.ts.
+// The capture id is stored too, so a sale also reported by IPN
+// (/api/webhooks/paypal-ipn) is recorded and decremented only once.
 //
 // Env: PAYPAL_CLIENT_ID/SECRET (the Live REST app "wakefieldwrites", not
 // the button's NEXT_PUBLIC_PAYPAL_CLIENT_ID), PAYPAL_WEBHOOK_ID,
@@ -134,31 +144,46 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ received: true, skipped: event.event_type });
   }
 
-  const resource = event.resource as {
+  const resource = (event.resource ?? {}) as PayPalCapture & {
     supplementary_data?: { related_ids?: { order_id?: string } };
   };
-  const orderId = resource?.supplementary_data?.related_ids?.order_id;
+  const captureId = resource.id ?? null;
+  const orderId = resource.supplementary_data?.related_ids?.order_id;
+
+  let result: RecordOrderResult;
 
   if (!orderId) {
-    console.error("PayPal webhook: capture event missing order_id", event);
-    return NextResponse.json({ received: true, error: "no order_id" });
-  }
+    // No order to fetch, but the money arrived. Record it from the capture
+    // itself (format unconfirmed, flagged "details missing") and still email,
+    // so a paid sale is never lost. No inventory change: format is null.
+    console.error(
+      `PayPal webhook: capture ${captureId ?? "(no id)"} has no order_id; recording from the capture, flagged`,
+    );
+    try {
+      result = await recordOrderRow(
+        createServiceClient(),
+        buildOrderRowFromCapture(resource),
+      );
+    } catch (err) {
+      console.error(`PayPal webhook: failed to record capture ${captureId}`, err);
+      return NextResponse.json({ error: "db insert failed" }, { status: 500 });
+    }
+  } else {
+    let order: PayPalOrder;
+    try {
+      order = await getOrderDetails(orderId, accessToken);
+    } catch (err) {
+      console.error("PayPal webhook: failed to fetch order details", err);
+      return NextResponse.json({ error: "order fetch failed" }, { status: 500 });
+    }
 
-  let order: PayPalOrder;
-  try {
-    order = await getOrderDetails(orderId, accessToken);
-  } catch (err) {
-    console.error("PayPal webhook: failed to fetch order details", err);
-    return NextResponse.json({ error: "order fetch failed" }, { status: 500 });
-  }
-
-  let result;
-  try {
-    result = await recordOrder(createServiceClient(), orderId, order);
-  } catch (err) {
-    // Not recorded: return 5xx so PayPal retries the delivery.
-    console.error(`PayPal webhook: failed to record order ${orderId}`, err);
-    return NextResponse.json({ error: "db insert failed" }, { status: 500 });
+    try {
+      result = await recordOrder(createServiceClient(), orderId, order, captureId);
+    } catch (err) {
+      // Not recorded: return 5xx so PayPal retries the delivery.
+      console.error(`PayPal webhook: failed to record order ${orderId}`, err);
+      return NextResponse.json({ error: "db insert failed" }, { status: 500 });
+    }
   }
 
   if (result.status === "duplicate") {

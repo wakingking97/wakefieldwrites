@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-// Signed-copy orders: format detection and recording for the PayPal webhook,
-// shared with /admin. No "@/" imports here so scripts/test-orders.mjs can
+// Signed-copy orders: format detection and recording for the PayPal webhook
+// and the PayPal IPN listener, shared with /admin. No "@/" imports here so scripts/test-orders.mjs can
 // load this file directly with Node.
 
 // Must match the orders/inventory check constraints
@@ -120,7 +120,12 @@ export function formatAddress(address: PayPalAddress | null | undefined): string
 }
 
 export type NewOrderRow = {
+  // Orders API id for webhook orders; "ipn-<txn_id>" for IPN orders;
+  // "capture-<capture id>" for a webhook capture with no order id.
   paypal_order_id: string;
+  // PayPal capture / transaction id (IPN txn_id = webhook capture
+  // resource.id). Unique, so a sale arriving by both paths records once.
+  paypal_capture_id: string | null;
   format: BookFormat | null;
   quantity: number;
   buyer_name: string | null;
@@ -132,7 +137,11 @@ export type NewOrderRow = {
   raw_item: string | null;
 };
 
-export function buildOrderRow(orderId: string, order: PayPalOrder): NewOrderRow {
+export function buildOrderRow(
+  orderId: string,
+  order: PayPalOrder,
+  captureId: string | null = null,
+): NewOrderRow {
   const unit = order.purchase_units?.[0];
   const items = unit?.items ?? [];
   const item = items[0];
@@ -149,6 +158,7 @@ export function buildOrderRow(orderId: string, order: PayPalOrder): NewOrderRow 
 
   return {
     paypal_order_id: orderId,
+    paypal_capture_id: captureId,
     format,
     quantity: Number(item?.quantity ?? 1) || 1,
     buyer_name:
@@ -175,40 +185,64 @@ export type RecordOrderResult =
       onHand: number | null;
     };
 
-// Records a completed PayPal order. Always inserts the order, even when the
-// format is unconfirmed. Inventory is applied only for a known format, and
-// only on the first insert: a PayPal retry hits the unique paypal_order_id
-// and returns "duplicate" without touching inventory. apply_order_inventory
-// is itself exactly-once per order and never clamps below zero.
-// Throws only if the insert fails, so the caller can return a 5xx and let
-// PayPal retry.
+// Records a completed PayPal order fetched by the webhook. captureId is the
+// capture event's resource.id, so the same sale arriving by IPN is ignored.
 export async function recordOrder(
   supabase: SupabaseClient,
   orderId: string,
   order: PayPalOrder,
+  captureId: string | null = null,
 ): Promise<RecordOrderResult> {
-  const row = buildOrderRow(orderId, order);
+  return recordOrderRow(supabase, buildOrderRow(orderId, order, captureId));
+}
+
+// Postgres unique_violation.
+const UNIQUE_VIOLATION = "23505";
+
+// Inserts an order row (from the webhook or IPN). Always inserts the order,
+// even when the format is unconfirmed. Inventory is applied only for a known
+// format, and only on the first insert: a retry, or the same sale arriving
+// by the other path, hits the unique paypal_order_id or paypal_capture_id
+// and returns "duplicate" without touching inventory.
+//
+// A plain insert rather than upsert(ignoreDuplicates): PostgREST's
+// ignore-duplicates only covers the one on_conflict column, and a conflict
+// on the other unique key would still error. Treating unique_violation on
+// either key as "already recorded" is the same ON CONFLICT DO NOTHING
+// across both keys. apply_order_inventory is itself exactly-once per order
+// and never clamps below zero.
+// Throws only if the insert fails for another reason, so the caller can
+// return a 5xx and let PayPal retry.
+export async function recordOrderRow(
+  supabase: SupabaseClient,
+  row: NewOrderRow,
+): Promise<RecordOrderResult> {
+  const orderId = row.paypal_order_id;
 
   const { data: inserted, error: insertError } = await supabase
     .from("orders")
-    .upsert(row, { onConflict: "paypal_order_id", ignoreDuplicates: true })
+    .insert(row)
     .select("id");
 
   if (insertError) {
+    if (insertError.code === UNIQUE_VIOLATION) {
+      console.log(
+        `PayPal: order ${orderId} (capture ${row.paypal_capture_id ?? "none"}) already recorded, ignoring duplicate`,
+      );
+      return { status: "duplicate" };
+    }
     throw new Error(`order insert failed: ${insertError.message}`);
   }
 
-  // Empty array means the upsert hit the unique constraint and was ignored:
-  // a PayPal retry of an order already recorded.
   if (!inserted || inserted.length === 0) {
-    return { status: "duplicate" };
+    throw new Error("order insert failed: no row returned");
   }
 
   const orderDbId = inserted[0].id as number;
 
   if (!row.format) {
     console.warn(
-      `PayPal webhook: order ${orderId} recorded with UNCONFIRMED format (no inventory change). PayPal sent: ${row.raw_item ?? "(nothing)"}`,
+      `PayPal: order ${orderId} recorded with UNCONFIRMED format (no inventory change). PayPal sent: ${row.raw_item ?? "(nothing)"}`,
     );
     return { status: "recorded", orderDbId, row, onHand: null };
   }
@@ -220,7 +254,7 @@ export async function recordOrder(
 
   if (applyError) {
     console.error(
-      `PayPal webhook: order ${orderId} recorded but inventory update failed`,
+      `PayPal: order ${orderId} recorded but inventory update failed`,
       applyError,
     );
     return { status: "recorded", orderDbId, row, onHand: null };
@@ -228,7 +262,7 @@ export async function recordOrder(
 
   if (typeof onHand === "number" && onHand < 0) {
     console.warn(
-      `PayPal webhook: order ${orderId} oversold ${row.format}: on hand is now ${onHand}`,
+      `PayPal: order ${orderId} oversold ${row.format}: on hand is now ${onHand}`,
     );
   }
 
@@ -237,6 +271,168 @@ export async function recordOrder(
     orderDbId,
     row,
     onHand: typeof onHand === "number" ? onHand : null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Webhook capture with no order id
+// ---------------------------------------------------------------------------
+
+export const DETAILS_MISSING_NOTE = "details missing, check PayPal";
+
+export type PayPalCapture = {
+  id?: string;
+  amount?: { value?: string; currency_code?: string };
+  create_time?: string;
+  custom_id?: string;
+  invoice_id?: string;
+  payer?: {
+    name?: { given_name?: string; surname?: string };
+    email_address?: string;
+  };
+};
+
+// A PAYMENT.CAPTURE.COMPLETED event without supplementary_data's order id:
+// the money arrived but there's no order to fetch. Recorded anyway from the
+// capture itself, with format null (flagged), so a paid sale is never lost.
+export function buildOrderRowFromCapture(capture: PayPalCapture): NewOrderRow {
+  const captureId = capture.id ?? null;
+  const givenName = capture.payer?.name?.given_name;
+  const surname = capture.payer?.name?.surname;
+  const raw = [
+    `${DETAILS_MISSING_NOTE}: webhook capture had no order id`,
+    `capture: ${captureId ?? "(no id)"}`,
+    capture.create_time && `time: ${capture.create_time}`,
+    capture.custom_id && `custom_id: ${capture.custom_id}`,
+    capture.invoice_id && `invoice_id: ${capture.invoice_id}`,
+  ].filter(Boolean);
+
+  return {
+    paypal_order_id: `capture-${captureId ?? `unknown-${Date.now()}`}`,
+    paypal_capture_id: captureId,
+    format: null,
+    quantity: 1,
+    buyer_name:
+      [givenName, surname].filter(Boolean).join(" ") || null,
+    buyer_email: capture.payer?.email_address ?? null,
+    shipping_address: null,
+    amount: capture.amount?.value ?? null,
+    currency: capture.amount?.currency_code ?? "USD",
+    status: "completed",
+    raw_item: raw.join("\n"),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// IPN (hosted button sales)
+// ---------------------------------------------------------------------------
+
+// Sale txn_types. Everything else (subscriptions, refunds' adjustments,
+// disputes...) is acknowledged and ignored by the IPN route.
+export const IPN_SALE_TXN_TYPES = [
+  "web_accept",
+  "cart",
+  "express_checkout",
+  "merch_pmt",
+] as const;
+
+export type IpnParams = Record<string, string>;
+
+export function isIpnSale(params: IpnParams): boolean {
+  return (
+    params.payment_status === "Completed" &&
+    (IPN_SALE_TXN_TYPES as readonly string[]).includes(params.txn_type ?? "")
+  );
+}
+
+// option_name1 / option_selection1 (web_accept) and option_name1_1 /
+// option_selection1_1 (cart), in the order PayPal sent them.
+function ipnOptionKeys(params: IpnParams, prefix: string): string[] {
+  return Object.keys(params).filter((k) =>
+    new RegExp(`^${prefix}\\d+(_\\d+)?$`).test(k),
+  );
+}
+
+// Maps a verified IPN sale to an order row. Format detection runs over the
+// item name, every option selection, the item number and custom; anything
+// unrecognized records with format null (flagged), exactly like the
+// webhook. Never guesses.
+export function buildOrderRowFromIpn(params: IpnParams): NewOrderRow {
+  const txnId = params.txn_id;
+  // A cart IPN numbers its fields (item_name1, quantity1...). More than one
+  // cart item is unexpected for a single-option button, so flag it.
+  const cartItems = Number(params.num_cart_items ?? 0) || 0;
+  const itemName = params.item_name ?? params.item_name1;
+  const itemNumber = params.item_number ?? params.item_number1;
+  const quantity = params.quantity ?? params.quantity1;
+
+  const optionNames = ipnOptionKeys(params, "option_name");
+  const optionSelections = ipnOptionKeys(params, "option_selection");
+
+  const raw: string[] = [];
+  if (params.item_name !== undefined) raw.push(`item_name: ${params.item_name}`);
+  if (params.item_number !== undefined) raw.push(`item_number: ${params.item_number}`);
+  for (let i = 1; i <= cartItems; i++) {
+    if (params[`item_name${i}`] !== undefined) raw.push(`item_name${i}: ${params[`item_name${i}`]}`);
+    if (params[`item_number${i}`] !== undefined) raw.push(`item_number${i}: ${params[`item_number${i}`]}`);
+  }
+  for (const nameKey of optionNames) {
+    const selKey = nameKey.replace("option_name", "option_selection");
+    raw.push(`${nameKey}: ${params[nameKey]} | ${selKey}: ${params[selKey] ?? ""}`);
+  }
+  for (const selKey of optionSelections) {
+    const nameKey = selKey.replace("option_selection", "option_name");
+    if (params[nameKey] === undefined) raw.push(`${selKey}: ${params[selKey]}`);
+  }
+  if (params.custom !== undefined) raw.push(`custom: ${params.custom}`);
+
+  const format =
+    cartItems > 1
+      ? null
+      : parseFormat([
+          itemName,
+          ...optionSelections.map((k) => params[k]),
+          itemNumber,
+          params.custom,
+        ]);
+
+  // address_street holds both street lines, separated by a line break.
+  const lines = (params.address_street ?? "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const hasAddress = Boolean(
+    params.address_street || params.address_city || params.address_zip,
+  );
+  const shipping: PayPalAddress | null = hasAddress
+    ? Object.fromEntries(
+        Object.entries({
+          address_line_1: lines[0],
+          address_line_2: lines.slice(1).join(", ") || undefined,
+          admin_area_2: params.address_city,
+          admin_area_1: params.address_state,
+          postal_code: params.address_zip,
+          country_code: params.address_country_code,
+        }).filter(([, v]) => v),
+      ) as PayPalAddress
+    : null;
+
+  const payerName = [params.first_name, params.last_name]
+    .filter(Boolean)
+    .join(" ");
+
+  return {
+    paypal_order_id: `ipn-${txnId}`,
+    paypal_capture_id: txnId ?? null,
+    format,
+    quantity: Number(quantity ?? 1) || 1,
+    buyer_name: payerName || params.address_name || null,
+    buyer_email: params.payer_email ?? null,
+    shipping_address: shipping,
+    amount: params.mc_gross ?? null,
+    currency: params.mc_currency ?? "USD",
+    status: "completed",
+    raw_item: raw.length ? raw.join("\n") : null,
   };
 }
 

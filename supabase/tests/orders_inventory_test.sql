@@ -100,7 +100,21 @@ begin
     raise exception 'FAIL oversold: shortfall % (expected 2)', v_order.shortfall;
   end if;
 
-  -- 6. Format check constraint still rejects the old two-value format.
+  -- 6. Capture id (20261208000000): the same sale arriving by IPN and by the
+  --    webhook hits the unique paypal_capture_id, so it's one row. Several
+  --    orders without a capture id (pre-IPN rows) are fine.
+  insert into orders (paypal_order_id, paypal_capture_id, format, quantity)
+  values ('TEST-WEBHOOK-ORDER', 'TEST-CAP-1', 'paperback', 1);
+  begin
+    insert into orders (paypal_order_id, paypal_capture_id, format, quantity)
+    values ('ipn-TEST-CAP-1', 'TEST-CAP-1', 'paperback', 1);
+    raise exception 'FAIL capture id: same capture recorded twice';
+  exception when unique_violation then null;
+  end;
+  insert into orders (paypal_order_id, format) values ('TEST-NOCAP-1', 'paperback');
+  insert into orders (paypal_order_id, format) values ('TEST-NOCAP-2', 'paperback');
+
+  -- 7. Format check constraint still rejects the old two-value format.
   begin
     insert into orders (paypal_order_id, format) values ('TEST-OLD', 'hardcover');
     raise exception 'FAIL constraint: old ''hardcover'' format accepted';
