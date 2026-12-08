@@ -19,6 +19,9 @@ import {
   buildOrderRowFromIpn,
   buildOrderRowFromCapture,
   isIpnSale,
+  classifyIpnOption,
+  setFulfillmentStatus,
+  deleteOrder,
 } from "../src/lib/orders.ts";
 import { handleIpn, parseIpnBody, ipnVerifyUrl, IPN_HOST_LIVE, IPN_HOST_SANDBOX } from "../src/lib/paypal-ipn.ts";
 
@@ -541,4 +544,153 @@ test("IPN body decoding honours the charset field (windows-1252 default)", () =>
   assert.equal(parseIpnBody(enc("first_name=Jos%E9")).first_name, "José");
   assert.equal(parseIpnBody(enc("first_name=Jos%C3%A9&charset=UTF-8")).first_name, "José");
   assert.equal(parseIpnBody(enc("item_name=Hardcover+w%2FPaper+Sleeve")).item_name, "Hardcover w/Paper Sleeve");
+});
+
+// --- Delivery instructions ----------------------------------------------------
+
+// The first real IPN (2026-12-08), cart style, fields as PayPal sent them.
+const REAL_CART_IPN = {
+  ...IPN_SALE,
+  txn_type: "cart",
+  txn_id: "2Y8436640N0946808",
+  num_cart_items: "1",
+  item_name1: "Supporting the Author",
+  item_number1: "",
+  quantity1: "1",
+  // PayPal sent option 2 before option 1.
+  option_name2_1: "Write specific instructions for delivery.",
+  option_selection2_1: "test",
+  option_name1_1: "Pulling the Thread - Signed",
+  option_selection1_1: "Paperback",
+};
+for (const k of ["item_name", "item_number", "quantity", "option_name1", "option_selection1"]) delete REAL_CART_IPN[k];
+
+test("instructions: cart-style option (the real 2026-12-08 IPN) is saved; raw_item unchanged", () => {
+  const row = buildOrderRowFromIpn(REAL_CART_IPN);
+  assert.equal(row.delivery_instructions, "test");
+  assert.equal(row.format, "paperback");
+  assert.equal(row.extra_options, null);
+  // Exactly the raw_item stored on the real order.
+  assert.equal(
+    row.raw_item,
+    "item_name1: Supporting the Author\nitem_number1: \noption_name2_1: Write specific instructions for delivery. | option_selection2_1: test\noption_name1_1: Pulling the Thread - Signed | option_selection1_1: Paperback\ncustom: ",
+  );
+});
+
+test("instructions: web_accept-style option is saved", () => {
+  const row = buildOrderRowFromIpn({
+    ...IPN_SALE,
+    option_name2: "Inscription",
+    option_selection2: "To Jane, happy birthday!",
+  });
+  assert.equal(row.delivery_instructions, "To Jane, happy birthday!");
+  assert.equal(row.format, "paperback");
+  assert.equal(row.extra_options, null);
+});
+
+test("instructions: memo used only when no option matched", () => {
+  assert.equal(buildOrderRowFromIpn({ ...IPN_SALE, memo: "Please sign to Sam" }).delivery_instructions, "Please sign to Sam");
+  assert.equal(
+    buildOrderRowFromIpn({ ...IPN_SALE, memo: "memo text", option_name2: "Gift note", option_selection2: "option text" }).delivery_instructions,
+    "option text",
+  );
+});
+
+test("instructions: none sent, or blank, is null", () => {
+  assert.equal(buildOrderRowFromIpn(IPN_SALE).delivery_instructions, null);
+  assert.equal(buildOrderRowFromIpn({ ...REAL_CART_IPN, option_selection2_1: "   " }).delivery_instructions, null);
+  assert.equal(buildOrderRowFromIpn({ ...IPN_SALE, memo: "" }).delivery_instructions, null);
+});
+
+test("instructions mentioning an edition don't pick or contradict the format", () => {
+  const conflicting = buildOrderRowFromIpn({ ...REAL_CART_IPN, option_selection2_1: "Sign the Hardcover Case Laminate one please" });
+  assert.equal(conflicting.format, "paperback");
+  assert.equal(conflicting.delivery_instructions, "Sign the Hardcover Case Laminate one please");
+  const onlyNote = buildOrderRowFromIpn({ ...REAL_CART_IPN, option_selection1_1: "", option_selection2_1: "paperback please" });
+  assert.equal(onlyNote.format, null);
+});
+
+test("unrecognised extra option: kept in raw_item and flagged", () => {
+  const row = buildOrderRowFromIpn({ ...REAL_CART_IPN, option_name3_1: "Gift wrap", option_selection3_1: "Yes" });
+  assert.equal(row.extra_options, "Gift wrap");
+  assert.equal(row.format, "paperback");
+  assert.match(row.raw_item, /option_name3_1: Gift wrap \| option_selection3_1: Yes/);
+  const email = buildNewOrderEmail(row, 9).text;
+  assert.match(email, /CHECK PAYPAL FOR EXTRA OPTIONS: .*\(Gift wrap\)/);
+});
+
+test("option classification: name first, then selection", () => {
+  assert.equal(classifyIpnOption("Pulling the Thread - Signed", "Paperback"), "format");
+  assert.equal(classifyIpnOption("Format", "Hardcover"), "format");
+  assert.equal(classifyIpnOption("Write specific instructions for delivery.", "paperback"), "instructions");
+  assert.equal(classifyIpnOption("Message for Kyler", "hi"), "instructions");
+  assert.equal(classifyIpnOption("Choose", "Hardcover w/Paper Sleeve - $40.00 USD"), "format");
+  assert.equal(classifyIpnOption("Gift wrap", "Yes"), "extra");
+});
+
+test("email leads with the instructions, or says there are none", () => {
+  const withNote = buildNewOrderEmail(buildOrderRowFromIpn(REAL_CART_IPN), 9);
+  assert.match(withNote.subject, /HAS INSTRUCTIONS/);
+  assert.ok(withNote.text.startsWith("DELIVERY INSTRUCTIONS FROM THE BUYER:\ntest\n"));
+  const without = buildNewOrderEmail(buildOrderRowFromIpn(IPN_SALE), 9);
+  assert.doesNotMatch(without.subject, /INSTRUCTIONS/);
+  assert.ok(without.text.startsWith("No special instructions."));
+});
+
+test("IPN with instructions is recorded with them end to end", async () => {
+  const db = fakeDb({ paperback: 10, hardcover_laminate: 5, hardcover_sleeve: 1 });
+  const { deps } = ipnDeps(db);
+  assert.equal((await handleIpn(ipnBody(REAL_CART_IPN), deps)).result, "recorded paperback");
+  assert.equal(db.orders[0].delivery_instructions, "test");
+  assert.equal(db.inventory.paperback, 9);
+});
+
+test("webhook orders carry no instructions field (nothing guessed)", () => {
+  const row = buildOrderRow("PP-12", paypalOrder({ name: "Paperback", description: "Write specific instructions: test" }));
+  assert.equal(row.delivery_instructions, null);
+  assert.equal(buildOrderRowFromCapture({ id: "C" }).delivery_instructions, null);
+});
+
+// --- Fulfillment status + delete helpers ------------------------------------
+// The trigger (shipped_at) and the atomic delete/restock are database logic,
+// tested in supabase/tests/orders_inventory_test.sql. These check the calls.
+
+test("setFulfillmentStatus updates only fulfillment_status and returns shipped_at", async () => {
+  let sent;
+  const client = {
+    from: (table) => ({
+      update: (values) => ({
+        eq: (col, id) => ({
+          select: async () => {
+            sent = { table, values, col, id };
+            return { data: [{ id, shipped_at: values.fulfillment_status === "shipped" ? "2026-12-08T22:00:00Z" : null }], error: null };
+          },
+        }),
+      }),
+    }),
+  };
+  assert.deepEqual(await setFulfillmentStatus(client, 20, "shipped"), { ok: true, shippedAt: "2026-12-08T22:00:00Z" });
+  assert.deepEqual(sent, { table: "orders", values: { fulfillment_status: "shipped" }, col: "id", id: 20 });
+  assert.deepEqual(await setFulfillmentStatus(client, 20, "new"), { ok: true, shippedAt: null });
+  const denied = { from: () => ({ update: () => ({ eq: () => ({ select: async () => ({ data: null, error: { message: "permission denied" } }) }) }) }) };
+  assert.deepEqual(await setFulfillmentStatus(denied, 20, "new"), { ok: false, error: "permission denied" });
+  const none = { from: () => ({ update: () => ({ eq: () => ({ select: async () => ({ data: [], error: null }) }) }) }) };
+  assert.deepEqual(await setFulfillmentStatus(none, 999, "new"), { ok: false, error: "Order not found" });
+});
+
+test("deleteOrder calls delete_order with the restock choice and reports failures", async () => {
+  const calls = [];
+  const client = {
+    rpc: async (name, args) => {
+      calls.push({ name, args });
+      return { data: { format: "paperback", quantity: 1, restocked: args.p_restock, on_hand: args.p_restock ? 10 : null }, error: null };
+    },
+  };
+  assert.deepEqual(await deleteOrder(client, 20, true), { ok: true, result: { format: "paperback", quantity: 1, restocked: true, on_hand: 10 } });
+  assert.deepEqual(await deleteOrder(client, 21, false), { ok: true, result: { format: "paperback", quantity: 1, restocked: false, on_hand: null } });
+  assert.deepEqual(calls.map((c) => c.args), [{ p_order_id: 20, p_restock: true }, { p_order_id: 21, p_restock: false }]);
+  const failing = { rpc: async () => ({ data: null, error: { message: "No inventory row for format paperback" } }) };
+  assert.deepEqual(await deleteOrder(failing, 20, true), { ok: false, error: "No inventory row for format paperback" });
+  const gone = { rpc: async () => ({ data: null, error: null }) };
+  assert.deepEqual(await deleteOrder(gone, 20, true), { ok: true, result: null });
 });

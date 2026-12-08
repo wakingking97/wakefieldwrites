@@ -135,6 +135,12 @@ export type NewOrderRow = {
   currency: string;
   status: string;
   raw_item: string | null;
+  // The buyer's note (e.g. a personal inscription), from the button's
+  // instructions option or PayPal's memo. Null when none was sent.
+  delivery_instructions: string | null;
+  // Names of button options the site didn't recognise (not the edition,
+  // not instructions): "check PayPal for extra options" in admin.
+  extra_options: string | null;
 };
 
 export function buildOrderRow(
@@ -171,6 +177,10 @@ export function buildOrderRow(
     currency: unit?.amount?.currency_code ?? "USD",
     status: "completed",
     raw_item: describeRawItem(order),
+    // The Orders API has no known instructions field for the hosted button;
+    // nothing is guessed from free text. See buildOrderRowFromIpn.
+    delivery_instructions: null,
+    extra_options: null,
   };
 }
 
@@ -320,6 +330,8 @@ export function buildOrderRowFromCapture(capture: PayPalCapture): NewOrderRow {
     currency: capture.amount?.currency_code ?? "USD",
     status: "completed",
     raw_item: raw.join("\n"),
+    delivery_instructions: null,
+    extra_options: null,
   };
 }
 
@@ -351,6 +363,32 @@ function ipnOptionKeys(params: IpnParams, prefix: string): string[] {
   return Object.keys(params).filter((k) =>
     new RegExp(`^${prefix}\\d+(_\\d+)?$`).test(k),
   );
+}
+
+// An option whose name says it's the buyer's note. Seen on the /book button
+// 2026-12-08: "Write specific instructions for delivery."
+export const INSTRUCTIONS_OPTION_NAME = /instruction|inscription|delivery|note|message/i;
+
+// An option that picks the edition, by name. "Pulling the Thread - Signed"
+// is the /book button's edition option (seen on the first real IPN,
+// 2026-12-08); "format"/"edition" cover a renamed option.
+export const FORMAT_OPTION_NAMES = ["Pulling the Thread - Signed"];
+const FORMAT_OPTION_NAME = /\b(format|edition)\b/i;
+
+export type IpnOptionKind = "format" | "instructions" | "extra";
+
+// Sorts one button option. Name first, so a note that happens to mention
+// "paperback" is still a note: (1) a named edition option, (2) a name that
+// says instructions/inscription/note, (3) a selection that names an
+// edition, else (4) unrecognised.
+export function classifyIpnOption(name: string | undefined, selection: string | undefined): IpnOptionKind {
+  const n = (name ?? "").trim();
+  if (n && (FORMAT_OPTION_NAMES.some((f) => normalize(f) === normalize(n)) || FORMAT_OPTION_NAME.test(n))) {
+    return "format";
+  }
+  if (n && INSTRUCTIONS_OPTION_NAME.test(n)) return "instructions";
+  if (selection && formatsMentioned(selection).length > 0) return "format";
+  return "extra";
 }
 
 // Maps a verified IPN sale to an order row. Format detection runs over the
@@ -386,12 +424,38 @@ export function buildOrderRowFromIpn(params: IpnParams): NewOrderRow {
   }
   if (params.custom !== undefined) raw.push(`custom: ${params.custom}`);
 
+  // Every option (named or not), sorted into edition / instructions / extra.
+  const options = [
+    ...optionNames.map((nameKey) => ({
+      name: params[nameKey],
+      selection: params[nameKey.replace("option_name", "option_selection")],
+    })),
+    ...optionSelections
+      .filter((k) => params[k.replace("option_selection", "option_name")] === undefined)
+      .map((k) => ({ name: undefined, selection: params[k] })),
+  ].map((o) => ({ ...o, kind: classifyIpnOption(o.name, o.selection) }));
+
+  const instructions = options
+    .filter((o) => o.kind === "instructions")
+    .map((o) => (o.selection ?? "").trim())
+    .filter(Boolean);
+  const memo = (params.memo ?? "").trim();
+  const deliveryInstructions = instructions.length
+    ? instructions.join("\n")
+    : memo || null;
+
+  const extraOptions = options
+    .filter((o) => o.kind === "extra")
+    .map((o) => o.name?.trim() || "(unnamed option)");
+
+  // Instructions are left out of format detection: a note saying "sign the
+  // paperback to Jane" must not pick (or contradict) the edition.
   const format =
     cartItems > 1
       ? null
       : parseFormat([
           itemName,
-          ...optionSelections.map((k) => params[k]),
+          ...options.filter((o) => o.kind !== "instructions").map((o) => o.selection),
           itemNumber,
           params.custom,
         ]);
@@ -433,7 +497,71 @@ export function buildOrderRowFromIpn(params: IpnParams): NewOrderRow {
     currency: params.mc_currency ?? "USD",
     status: "completed",
     raw_item: raw.length ? raw.join("\n") : null,
+    delivery_instructions: deliveryInstructions,
+    extra_options: extraOptions.length ? extraOptions.join(", ") : null,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Fulfillment status and deleting orders (admin)
+// ---------------------------------------------------------------------------
+
+// Must match orders_fulfillment_status_check
+// (supabase/migrations/20261208100000_orders_instructions_fulfillment_delete.sql).
+export const FULFILLMENT_STATUSES = ["new", "packaged", "shipped"] as const;
+export type FulfillmentStatus = (typeof FULFILLMENT_STATUSES)[number];
+
+export const FULFILLMENT_LABELS: Record<FulfillmentStatus, string> = {
+  new: "New",
+  packaged: "Packaged",
+  shipped: "Shipped",
+};
+
+export function isFulfillmentStatus(value: unknown): value is FulfillmentStatus {
+  return FULFILLMENT_STATUSES.includes(value as FulfillmentStatus);
+}
+
+// Runs as the signed-in admin: the "Admin can update order fulfillment
+// status" policy plus the column grant allow exactly this column (and
+// shipped_at, which a trigger sets on "shipped" and clears otherwise).
+export async function setFulfillmentStatus(
+  supabase: SupabaseClient,
+  orderId: number,
+  status: FulfillmentStatus,
+): Promise<{ ok: true; shippedAt: string | null } | { ok: false; error: string }> {
+  const { data, error } = await supabase
+    .from("orders")
+    .update({ fulfillment_status: status })
+    .eq("id", orderId)
+    .select("id, shipped_at");
+  if (error) return { ok: false, error: error.message };
+  if (!data || data.length === 0) return { ok: false, error: "Order not found" };
+  return { ok: true, shippedAt: (data[0].shipped_at as string | null) ?? null };
+}
+
+export type DeleteOrderResult = {
+  format: BookFormat | null;
+  quantity: number;
+  restocked: boolean;
+  on_hand: number | null;
+};
+
+// Deletes an order through delete_order(), which also puts the copies back
+// in stock when restock is true and the order had been applied, in one
+// transaction: if anything fails, neither the delete nor the restock
+// happens. service_role only, so pass the service client, and only after
+// the admin session has been checked.
+export async function deleteOrder(
+  supabase: SupabaseClient,
+  orderId: number,
+  restock: boolean,
+): Promise<{ ok: true; result: DeleteOrderResult | null } | { ok: false; error: string }> {
+  const { data, error } = await supabase.rpc("delete_order", {
+    p_order_id: orderId,
+    p_restock: restock,
+  });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, result: (data as DeleteOrderResult | null) ?? null };
 }
 
 // ---------------------------------------------------------------------------
@@ -453,6 +581,9 @@ export function buildNewOrderEmail(
   const address = formatAddress(row.shipping_address) || "(none sent)";
 
   const lines = [
+    row.delivery_instructions
+      ? `DELIVERY INSTRUCTIONS FROM THE BUYER:\n${row.delivery_instructions}\n`
+      : "No special instructions.\n",
     `Buyer: ${row.buyer_name ?? "unknown"}${row.buyer_email ? ` <${row.buyer_email}>` : ""}`,
     `Format: ${formatLabel}`,
     `Quantity: ${row.quantity}`,
@@ -476,10 +607,19 @@ export function buildNewOrderEmail(
     );
   }
 
+  if (row.extra_options) {
+    lines.push(
+      `CHECK PAYPAL FOR EXTRA OPTIONS: the buyer filled in options the site doesn't recognise (${row.extra_options}).`,
+      // Unconfirmed orders already show the raw text above.
+      ...(row.format ? [`PayPal sent: ${row.raw_item ?? "(nothing)"}`] : []),
+      "",
+    );
+  }
+
   lines.push(`PayPal order: ${row.paypal_order_id}`, ADMIN_ORDERS_URL);
 
   return {
-    subject: `New signed-copy order: ${formatLabel} x${row.quantity}${row.buyer_name ? ` (${row.buyer_name})` : ""}`,
+    subject: `New signed-copy order: ${formatLabel} x${row.quantity}${row.buyer_name ? ` (${row.buyer_name})` : ""}${row.delivery_instructions ? " - HAS INSTRUCTIONS" : ""}`,
     text: lines.join("\n"),
   };
 }

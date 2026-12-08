@@ -1,10 +1,24 @@
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase-server";
-import { OrdersView, type AdminInventory, type AdminOrder } from "./OrdersView";
+import {
+  ORDER_FILTERS,
+  OrdersView,
+  type AdminInventory,
+  type AdminOrder,
+  type OrderFilter,
+} from "./OrdersView";
 
 export const metadata: Metadata = { title: "Orders" };
 
-export default async function AdminOrdersPage() {
+export default async function AdminOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const { show } = await searchParams;
+  const filter: OrderFilter = ORDER_FILTERS.includes(show as OrderFilter)
+    ? (show as OrderFilter)
+    : "all";
   const supabase = await createClient();
 
   const [
@@ -14,7 +28,7 @@ export default async function AdminOrdersPage() {
     supabase
       .from("orders")
       .select(
-        "id, created_at, paypal_order_id, paypal_capture_id, format, quantity, buyer_name, buyer_email, shipping_address, amount, currency, status, raw_item, inventory_applied, shortfall, format_set_manually_at",
+        "id, created_at, paypal_order_id, paypal_capture_id, format, quantity, buyer_name, buyer_email, shipping_address, amount, currency, status, raw_item, inventory_applied, shortfall, format_set_manually_at, delivery_instructions, extra_options, fulfillment_status, shipped_at",
       )
       .order("created_at", { ascending: false }),
     supabase.from("inventory").select("format, signed_copies_on_hand, updated_at"),
@@ -30,6 +44,7 @@ export default async function AdminOrdersPage() {
       inventory={(inventoryData ?? []) as AdminInventory[]}
       ordersError={orderError?.message ?? null}
       inventoryError={inventoryError?.message ?? null}
+      filter={filter}
     />
   );
 }

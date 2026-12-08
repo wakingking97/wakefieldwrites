@@ -49,6 +49,7 @@ export default async function AdminHomePage() {
     { data: inventory },
     { count: weeklyChatCount },
     { count: flaggedOrderCount },
+    { count: toShipCount },
   ] = await Promise.all([
       supabase
         .from("reviews")
@@ -67,11 +68,16 @@ export default async function AdminHomePage() {
         .from("orders")
         .select("id", { count: "exact", head: true })
         .is("format", null),
+      supabase
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .neq("fulfillment_status", "shipped"),
     ]);
 
   const stats = [
     { label: "Pending reviews", value: pendingCount ?? "—", warn: false },
     { label: "Orders (30 days)", value: recentOrderCount ?? "—", warn: false },
+    { label: "Orders to ship", value: toShipCount ?? "—", warn: false, href: "/admin/orders?show=toship" },
     ...FORMATS.map((format) => {
       const count = inventory?.find((i) => i.format === format)
         ?.signed_copies_on_hand as number | undefined;
@@ -118,22 +124,37 @@ export default async function AdminHomePage() {
         </Link>
       )}
 
-      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-        {stats.map((stat) => (
-          <div
-            key={stat.label}
-            className="rounded-lg border border-line bg-surface p-4"
-          >
-            <p
-              className={`font-serif text-2xl ${
-                stat.warn ? "text-red-400" : "text-foreground"
-              }`}
+      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+        {stats.map((stat) => {
+          const body = (
+            <>
+              <p
+                className={`font-serif text-2xl ${
+                  stat.warn ? "text-red-400" : "text-foreground"
+                }`}
+              >
+                {stat.value}
+              </p>
+              <p className="mt-1 text-xs text-muted">{stat.label}</p>
+            </>
+          );
+          return "href" in stat && stat.href ? (
+            <Link
+              key={stat.label}
+              href={stat.href}
+              className="block rounded-lg border border-line bg-surface p-4 transition-colors hover:border-accent"
             >
-              {stat.value}
-            </p>
-            <p className="mt-1 text-xs text-muted">{stat.label}</p>
-          </div>
-        ))}
+              {body}
+            </Link>
+          ) : (
+            <div
+              key={stat.label}
+              className="rounded-lg border border-line bg-surface p-4"
+            >
+              {body}
+            </div>
+          );
+        })}
       </div>
 
       <div className="mt-10 grid gap-4 sm:grid-cols-3">

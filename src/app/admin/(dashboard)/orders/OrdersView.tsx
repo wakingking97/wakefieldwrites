@@ -1,11 +1,20 @@
+import Link from "next/link";
 import {
   FORMATS,
   FORMAT_LABELS,
+  FULFILLMENT_LABELS,
+  FULFILLMENT_STATUSES,
   formatAddress,
   type BookFormat,
+  type FulfillmentStatus,
   type PayPalAddress,
 } from "@/lib/orders";
-import { setOrderFormat, updateInventoryCount } from "./actions";
+import {
+  deleteOrder,
+  setOrderFormat,
+  updateFulfillmentStatus,
+  updateInventoryCount,
+} from "./actions";
 
 export type AdminOrder = {
   id: number;
@@ -24,7 +33,37 @@ export type AdminOrder = {
   inventory_applied: boolean;
   shortfall: number;
   format_set_manually_at: string | null;
+  delivery_instructions: string | null;
+  extra_options: string | null;
+  fulfillment_status: FulfillmentStatus;
+  shipped_at: string | null;
 };
+
+export const ORDER_FILTERS = ["all", "toship", "shipped"] as const;
+export type OrderFilter = (typeof ORDER_FILTERS)[number];
+
+const FILTER_LABELS: Record<OrderFilter, string> = {
+  all: "All",
+  toship: "To ship",
+  shipped: "Shipped",
+};
+
+const STATUS_BADGE: Record<FulfillmentStatus, string> = {
+  new: "border-sky-400 bg-sky-400/15 text-sky-300",
+  packaged: "border-amber-400 bg-amber-400/15 text-amber-300",
+  shipped: "border-emerald-400 bg-emerald-400/15 text-emerald-300",
+};
+
+// To ship (new, packaged) first, then shipped; newest on top in each.
+export function sortAndFilterOrders(orders: AdminOrder[], filter: OrderFilter): AdminOrder[] {
+  const toShip = (o: AdminOrder) => o.fulfillment_status !== "shipped";
+  return orders
+    .filter((o) => filter === "all" || (filter === "toship" ? toShip(o) : !toShip(o)))
+    .sort((a, b) => {
+      if (toShip(a) !== toShip(b)) return toShip(a) ? -1 : 1;
+      return b.created_at.localeCompare(a.created_at);
+    });
+}
 
 export type AdminInventory = {
   format: BookFormat;
@@ -56,13 +95,18 @@ export function OrdersView({
   inventory,
   ordersError = null,
   inventoryError = null,
+  filter = "all",
 }: {
   orders: AdminOrder[];
   inventory: AdminInventory[];
   ordersError?: string | null;
   inventoryError?: string | null;
+  filter?: OrderFilter;
 }) {
   const flagged = orders.filter((o) => o.format === null);
+  const extraOptionOrders = orders.filter((o) => o.extra_options);
+  const toShipCount = orders.filter((o) => o.fulfillment_status !== "shipped").length;
+  const shown = sortAndFilterOrders(orders, filter);
   const missingDetails = orders.filter(isMissingDetails);
   const oversold = inventory.filter((i) => i.signed_copies_on_hand < 0);
 
@@ -88,7 +132,10 @@ export function OrdersView({
         </div>
       )}
 
-      {(flagged.length > 0 || oversold.length > 0 || missingDetails.length > 0) && (
+      {(flagged.length > 0 ||
+        oversold.length > 0 ||
+        missingDetails.length > 0 ||
+        extraOptionOrders.length > 0) && (
         <div className="mt-6 space-y-2 rounded-lg border border-red-400 p-4 text-sm text-red-400">
           {missingDetails.length > 0 && (
             <p>
@@ -96,6 +143,14 @@ export function OrdersView({
               {missingDetails.length === 1 ? " is" : "s are"} missing buyer or
               shipping details. Look {missingDetails.length === 1 ? "it" : "them"}{" "}
               up in PayPal before shipping.
+            </p>
+          )}
+          {extraOptionOrders.length > 0 && (
+            <p>
+              {extraOptionOrders.length} order
+              {extraOptionOrders.length === 1 ? " has" : "s have"} button
+              options the site doesn&rsquo;t recognise. Check PayPal for extra
+              options.
             </p>
           )}
           {flagged.length > 0 && (
@@ -167,7 +222,30 @@ export function OrdersView({
         })}
       </div>
 
-      <div className="mt-10 space-y-3">
+      <div className="mt-10 flex flex-wrap items-center gap-2">
+        {ORDER_FILTERS.map((f) => (
+          <Link
+            key={f}
+            href={f === "all" ? "/admin/orders" : `/admin/orders?show=${f}`}
+            aria-current={f === filter ? "page" : undefined}
+            className={`rounded-full border px-4 py-1.5 text-xs font-medium ${
+              f === filter
+                ? "border-accent bg-accent text-black"
+                : "border-line text-muted hover:text-foreground"
+            }`}
+          >
+            {FILTER_LABELS[f]}
+            {f === "toship" ? ` (${toShipCount})` : ""}
+          </Link>
+        ))}
+      </div>
+
+      <div className="mt-4 space-y-3">
+        {orders.length > 0 && shown.length === 0 && (
+          <p className="text-sm text-muted">
+            No {filter === "shipped" ? "shipped orders" : "orders to ship"}.
+          </p>
+        )}
         {orders.length === 0 && !ordersError && (
           <p className="text-sm text-muted">
             No orders yet. Orders appear here automatically once the PayPal
@@ -175,7 +253,7 @@ export function OrdersView({
           </p>
         )}
 
-        {orders.map((order) => {
+        {shown.map((order) => {
           const address = formatAddress(order.shipping_address);
           const missing = isMissingDetails(order);
           return (
@@ -187,8 +265,13 @@ export function OrdersView({
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="font-medium text-foreground">
+                  <p className="flex flex-wrap items-center gap-2 font-medium text-foreground">
                     {order.buyer_name || "Unknown buyer"}
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] ${STATUS_BADGE[order.fulfillment_status]}`}
+                    >
+                      {FULFILLMENT_LABELS[order.fulfillment_status]}
+                    </span>
                   </p>
                   <p className="text-xs text-muted">
                     {order.format === null ? (
@@ -214,6 +297,34 @@ export function OrdersView({
                   </p>
                 </div>
               </div>
+
+              {order.delivery_instructions ? (
+                <div className="mt-4 rounded-md border-2 border-amber-400 bg-amber-400/15 p-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-300">
+                    Delivery instructions from the buyer
+                  </p>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-base text-foreground">
+                    {order.delivery_instructions}
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-4 rounded-md border border-line px-3 py-2">
+                  <p className="text-xs text-muted">No special instructions</p>
+                </div>
+              )}
+
+              {order.extra_options && (
+                <div className="mt-3 rounded-md border border-red-400 p-3 text-xs text-red-400">
+                  <p className="font-medium">
+                    Check PayPal for extra options: {order.extra_options}
+                  </p>
+                  {order.format !== null && (
+                    <pre className="mt-1 whitespace-pre-wrap break-words font-mono text-foreground">
+                      {order.raw_item ?? "(nothing)"}
+                    </pre>
+                  )}
+                </div>
+              )}
 
               {address && (
                 <p className="mt-3 whitespace-pre-line text-xs text-muted">
@@ -290,6 +401,68 @@ export function OrdersView({
                   </p>
                 </div>
               )}
+
+              <div className="mt-4 border-t border-line pt-4">
+                <form action={updateFulfillmentStatus} className="flex flex-wrap items-center gap-2">
+                  <input type="hidden" name="orderId" value={order.id} />
+                  <span className="text-xs text-muted">Status:</span>
+                  {FULFILLMENT_STATUSES.map((st) => (
+                    <button
+                      key={st}
+                      type="submit"
+                      name="status"
+                      value={st}
+                      disabled={st === order.fulfillment_status}
+                      aria-pressed={st === order.fulfillment_status}
+                      className={`rounded-full border px-3 py-1.5 text-xs font-medium ${
+                        st === order.fulfillment_status
+                          ? STATUS_BADGE[st]
+                          : "border-line text-muted hover:text-foreground"
+                      }`}
+                    >
+                      {FULFILLMENT_LABELS[st]}
+                    </button>
+                  ))}
+                </form>
+                {order.shipped_at && (
+                  <p className="mt-2 text-xs text-muted">
+                    Shipped {new Date(order.shipped_at).toLocaleString()}.
+                  </p>
+                )}
+              </div>
+
+              <details className="mt-3 text-xs">
+                <summary className="cursor-pointer text-red-400">Delete order…</summary>
+                <form
+                  action={deleteOrder}
+                  className="mt-2 space-y-2 rounded-md border border-red-400 p-3"
+                >
+                  <input type="hidden" name="orderId" value={order.id} />
+                  <p className="text-foreground">
+                    Delete this order permanently? Meant for test orders.
+                  </p>
+                  <p className="text-muted">
+                    {order.buyer_name || "Unknown buyer"} &middot;{" "}
+                    {order.amount ? `${order.amount} ${order.currency ?? ""}` : "no amount"}{" "}
+                    &middot;{" "}
+                    {order.format ? FORMAT_LABELS[order.format] : "format unconfirmed"}{" "}
+                    &middot; qty {order.quantity}
+                  </p>
+                  {order.inventory_applied && order.format && (
+                    <label className="flex items-center gap-2 text-foreground">
+                      <input type="checkbox" name="restock" defaultChecked />
+                      Put the cop{order.quantity === 1 ? "y" : "ies"} back in
+                      stock (+{order.quantity} {FORMAT_LABELS[order.format]})
+                    </label>
+                  )}
+                  <button
+                    type="submit"
+                    className="rounded-full bg-red-500 px-4 py-2 text-xs font-medium text-white hover:opacity-90"
+                  >
+                    Delete order
+                  </button>
+                </form>
+              </details>
 
               <p className="mt-3 text-[11px] text-muted">
                 Via {orderSource(order)} &middot; PayPal order{" "}

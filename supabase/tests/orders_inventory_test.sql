@@ -212,6 +212,191 @@ begin
 end $$;
 reset role;
 
+-- Delivery instructions, fulfillment status, delete (20261208100000) ---------
+
+-- Backfill: the same statement the migration ran, re-run on fresh test rows
+-- (raw_item exactly as the first real IPN stored it).
+insert into orders (paypal_order_id, format, raw_item) values
+  ('TEST-BACKFILL', 'paperback',
+   E'item_name1: Supporting the Author\nitem_number1: \noption_name2_1: Write specific instructions for delivery. | option_selection2_1: test\noption_name1_1: Pulling the Thread - Signed | option_selection1_1: Paperback\ncustom: '),
+  ('TEST-BACKFILL-NONE', 'paperback',
+   E'item_name: Signed Copy\noption_name1: Format | option_selection1: Paperback - $25.00 USD'),
+  ('TEST-BACKFILL-BLANK', 'paperback',
+   E'option_name1: Gift note | option_selection1:  ');
+
+update public.orders o
+set delivery_instructions = sub.instructions
+from (
+  select orders.id, string_agg(btrim(m[2]), E'\n') as instructions
+  from public.orders,
+       regexp_matches(
+         raw_item,
+         'option_name[0-9_]+: ([^\n|]*) \| option_selection[0-9_]+: ([^\n]*)',
+         'g'
+       ) as m
+  where m[1] ~* '(instruction|inscription|delivery|note|message)'
+    and m[1] !~* '(format|edition)'
+    and btrim(m[2]) <> ''
+  group by orders.id
+) sub
+where o.id = sub.id
+  and o.delivery_instructions is null;
+
+do $$
+declare
+  v_id bigint;
+  v_order orders%rowtype;
+  v_result jsonb;
+  v_count integer;
+begin
+  select * into v_order from orders where paypal_order_id = 'TEST-BACKFILL';
+  if v_order.delivery_instructions is distinct from 'test' then
+    raise exception 'FAIL backfill: got %', v_order.delivery_instructions;
+  end if;
+  select * into v_order from orders where paypal_order_id = 'TEST-BACKFILL-NONE';
+  if v_order.delivery_instructions is not null then
+    raise exception 'FAIL backfill: format option taken as instructions';
+  end if;
+  select * into v_order from orders where paypal_order_id = 'TEST-BACKFILL-BLANK';
+  if v_order.delivery_instructions is not null then
+    raise exception 'FAIL backfill: blank note saved';
+  end if;
+
+  -- New orders default to 'new' with no shipped_at; bad values rejected.
+  insert into orders (paypal_order_id, format) values ('TEST-STATUS', 'paperback')
+  returning * into v_order;
+  if v_order.fulfillment_status <> 'new' or v_order.shipped_at is not null then
+    raise exception 'FAIL status: default is % / %', v_order.fulfillment_status, v_order.shipped_at;
+  end if;
+  begin
+    update orders set fulfillment_status = 'lost' where id = v_order.id;
+    raise exception 'FAIL status: bad value accepted';
+  exception when check_violation then null;
+  end;
+
+  -- Delete with restock: copy goes back.
+  update inventory set signed_copies_on_hand = 10 where format = 'paperback';
+  insert into orders (paypal_order_id, format, quantity) values ('TEST-DEL-RESTOCK', 'paperback', 2)
+  returning id into v_id;
+  perform apply_order_inventory(v_id);
+  v_result := delete_order(v_id, true);
+  select signed_copies_on_hand into v_count from inventory where format = 'paperback';
+  if v_count <> 10 or not (v_result->>'restocked')::boolean or exists (select 1 from orders where id = v_id) then
+    raise exception 'FAIL delete+restock: on hand %, result %', v_count, v_result;
+  end if;
+
+  -- Delete without restock: stock stays down.
+  insert into orders (paypal_order_id, format, quantity) values ('TEST-DEL-KEEP', 'paperback', 1)
+  returning id into v_id;
+  perform apply_order_inventory(v_id);
+  v_result := delete_order(v_id, false);
+  select signed_copies_on_hand into v_count from inventory where format = 'paperback';
+  if v_count <> 9 or (v_result->>'restocked')::boolean or exists (select 1 from orders where id = v_id) then
+    raise exception 'FAIL delete no restock: on hand %, result %', v_count, v_result;
+  end if;
+
+  -- Restock asked for but inventory never applied (unconfirmed): no change.
+  insert into orders (paypal_order_id, format, quantity) values ('TEST-DEL-UNAPPLIED', null, 1)
+  returning id into v_id;
+  v_result := delete_order(v_id, true);
+  select signed_copies_on_hand into v_count from inventory where format = 'paperback';
+  if v_count <> 9 or (v_result->>'restocked')::boolean then
+    raise exception 'FAIL delete unapplied: on hand %, result %', v_count, v_result;
+  end if;
+
+  -- Missing order: null.
+  if delete_order(-1, true) is not null then
+    raise exception 'FAIL delete missing: expected null';
+  end if;
+
+  -- Atomic: restock fails (inventory row gone) -> the delete is rolled back.
+  insert into orders (paypal_order_id, format, quantity) values ('TEST-DEL-ATOMIC', 'hardcover_sleeve', 1)
+  returning id into v_id;
+  perform apply_order_inventory(v_id);
+  begin
+    -- Inner block = savepoint: the inventory delete and delete_order both
+    -- roll back when delete_order raises.
+    delete from inventory where format = 'hardcover_sleeve';
+    perform delete_order(v_id, true);
+    raise exception 'FAIL atomic: delete_order did not raise';
+  exception when raise_exception then
+    if sqlerrm like 'FAIL%' then raise; end if;
+  end;
+  if not exists (select 1 from orders where id = v_id) then
+    raise exception 'FAIL atomic: order deleted although restock failed';
+  end if;
+end $$;
+
+-- Status as Kyler (authenticated): shipped sets shipped_at, back clears it.
+set local role authenticated;
+do $$
+declare
+  v_order orders%rowtype;
+  v_first timestamptz;
+begin
+  update orders set fulfillment_status = 'shipped' where paypal_order_id = 'TEST-STATUS'
+  returning * into v_order;
+  if v_order.shipped_at is null then
+    raise exception 'FAIL status: shipped_at not set on shipped';
+  end if;
+  v_first := v_order.shipped_at;
+  -- Can't backdate or forge shipped_at: the trigger owns it.
+  update orders set shipped_at = '2000-01-01' where paypal_order_id = 'TEST-STATUS'
+  returning * into v_order;
+  if v_order.shipped_at is distinct from v_first then
+    raise exception 'FAIL status: shipped_at overwritten to %', v_order.shipped_at;
+  end if;
+  update orders set fulfillment_status = 'packaged' where paypal_order_id = 'TEST-STATUS'
+  returning * into v_order;
+  if v_order.shipped_at is not null then
+    raise exception 'FAIL status: shipped_at not cleared on packaged';
+  end if;
+  update orders set fulfillment_status = 'new' where paypal_order_id = 'TEST-STATUS'
+  returning * into v_order;
+  if v_order.fulfillment_status <> 'new' or v_order.shipped_at is not null then
+    raise exception 'FAIL status: back to new failed';
+  end if;
+
+  -- Only those two columns.
+  begin
+    update orders set delivery_instructions = 'x';
+    raise exception 'FAIL rls: authenticated could update delivery_instructions';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update orders set inventory_applied = false;
+    raise exception 'FAIL rls: authenticated could update inventory_applied';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform delete_order(1, true);
+    raise exception 'FAIL rls: authenticated could call delete_order';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from orders;
+    raise exception 'FAIL rls: authenticated could delete orders directly';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
+set local role anon;
+do $$
+begin
+  begin
+    update orders set fulfillment_status = 'shipped';
+    raise exception 'FAIL rls: anon could update fulfillment_status';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform delete_order(1, true);
+    raise exception 'FAIL rls: anon could call delete_order';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
 select 'ALL PASSED' as result;
 
 rollback;

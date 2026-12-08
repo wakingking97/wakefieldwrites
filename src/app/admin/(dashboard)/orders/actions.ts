@@ -3,7 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase-server";
 import { createServiceClient } from "@/lib/supabase-service";
-import { isBookFormat } from "@/lib/orders";
+import {
+  FORMAT_LABELS,
+  FULFILLMENT_LABELS,
+  deleteOrder as deleteOrderRow,
+  isBookFormat,
+  isFulfillmentStatus,
+  setFulfillmentStatus,
+} from "@/lib/orders";
 import { setAdminFlash } from "@/lib/adminFlash";
 
 // Server Actions bypass the proxy matcher, so each one re-checks auth
@@ -71,4 +78,50 @@ export async function setOrderFormat(formData: FormData) {
 
   refresh();
   await setAdminFlash("success", "Format set and inventory updated.");
+}
+
+// New -> Packaged -> Shipped (or back). Runs as the signed-in admin through
+// the "Admin can update order fulfillment status" policy, which with the
+// column grant can change only fulfillment_status/shipped_at. A trigger
+// sets shipped_at on "shipped" and clears it when moved back.
+export async function updateFulfillmentStatus(formData: FormData) {
+  const supabase = await requireAdmin();
+
+  const orderId = Number(formData.get("orderId"));
+  const status = formData.get("status");
+  if (!Number.isInteger(orderId)) return setAdminFlash("error", "Bad order id");
+  if (!isFulfillmentStatus(status)) return setAdminFlash("error", "Unknown status");
+
+  const result = await setFulfillmentStatus(supabase, orderId, status);
+  if (!result.ok) return setAdminFlash("error", `Status update failed: ${result.error}`);
+
+  refresh();
+  await setAdminFlash("success", `Order marked ${FULFILLMENT_LABELS[status]}.`);
+}
+
+// Deletes an order (meant for test orders), optionally putting the copies
+// back in stock. delete_order() does both in one transaction and is
+// service_role only, hence the service client -- called only after
+// requireAdmin() has checked the session.
+export async function deleteOrder(formData: FormData) {
+  await requireAdmin();
+
+  const orderId = Number(formData.get("orderId"));
+  if (!Number.isInteger(orderId)) return setAdminFlash("error", "Bad order id");
+  const restock = formData.get("restock") === "on";
+
+  const result = await deleteOrderRow(createServiceClient(), orderId, restock);
+  if (!result.ok) {
+    return setAdminFlash("error", `Delete failed, nothing changed: ${result.error}`);
+  }
+  if (!result.result) return setAdminFlash("error", "Order not found (already deleted?)");
+
+  refresh();
+  const { restocked, on_hand, format, quantity } = result.result;
+  await setAdminFlash(
+    "success",
+    restocked && format
+      ? `Order deleted. ${quantity} put back: ${FORMAT_LABELS[format]} now ${on_hand} on hand.`
+      : "Order deleted. Stock not changed.",
+  );
 }
